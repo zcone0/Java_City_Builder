@@ -19,9 +19,9 @@ import javafx.scene.control.ComboBox;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.paint.Color;
-import domainpackage.engine.Biome;
-import domainpackage.engine.Chunk;
-import domainpackage.engine.MapGenerator;
+import domainpackage.model.engine.Biome;
+import domainpackage.model.engine.Chunk;
+import domainpackage.model.engine.MapGenerator;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -107,6 +107,9 @@ public class MainScreen extends BorderPane {
                             tileX, tileY, chunkX, chunkY, biome
                     )
             );
+            // create structure of selected on that tile  
+            // if we have the resources
+            
         });
         return canvas;
     }
