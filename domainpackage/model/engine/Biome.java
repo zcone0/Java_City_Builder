@@ -1,4 +1,4 @@
-package domainpackage.engine;
+package domainpackage.model.engine;
 
 public enum Biome {
     OCEAN(false, 0.0f, 0x2E86C1),
