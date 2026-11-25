@@ -149,10 +149,13 @@ public class MainScreen extends BorderPane {
             "Residential", "Industrial", "Commercial"
         );
         ComboBox zoneType = new ComboBox(items);
+        GridPane top = new GridPane();
+        Label zoneTypeLabel = createMenuHeading("Type:");
+        top.add(zoneTypeLabel, 0, 0);
+        top.add(zoneType, 1, 0);
         zoneType.setValue("Residential");
         
-        zoneOptions.getChildren().add(createMenuHeading("Type:"));
-        zoneOptions.getChildren().add(zoneType);
+        zoneOptions.getChildren().add(top);
         VBox container = new VBox();
         container.getChildren().add(createMenuButton("Low Density Residential"));
         container.getChildren().add(createMenuButton("Medium Density Residential"));
