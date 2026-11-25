@@ -18,9 +18,33 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.ComboBox;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.scene.paint.Color;
+import domainpackage.model.engine.Biome;
+import domainpackage.model.engine.Chunk;
+import domainpackage.model.engine.MapGenerator;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 
 public class MainScreen extends BorderPane {
+    private static final int TILE_SIZE = 16;
+
+    private static final Map<Biome, Color> BIOME_COLORS = new EnumMap<>(Biome.class);
+
+    static {
+        for (Biome biome : Biome.values()) {
+            BIOME_COLORS.put(
+                    biome,
+                    Color.rgb(
+                            (biome.getDebugColorHex() >> 16) & 0xff,
+                            (biome.getDebugColorHex() >> 8) & 0xff,
+                            biome.getDebugColorHex() & 0xff
+                    )
+            );
+        }
+    }
+
     private static final List<String> BUILD_OPTIONS = List.of(
             "Road", "Path", "Park", "Power Plant", "Water Tower", "School",
             "Hospital", "Police Station", "Fire Station", "Transit Stop",
@@ -30,8 +54,10 @@ public class MainScreen extends BorderPane {
     private final Label statusLabel = new Label("Icon  |  Icon  |  Icon");
     private final VBox optionsSection = new VBox();
     private final ScrollPane gameScrollPane;
+    private final Chunk[][] chunks;
 
     public MainScreen() {
+        chunks = new MapGenerator().generateChunks();
         getStyleClass().add("main-screen");
         gameScrollPane = createPanableGrid();
         setCenter(gameScrollPane);
@@ -54,25 +80,72 @@ public class MainScreen extends BorderPane {
     }
 
     private Canvas createCanvas() {
-        Canvas canvas = new Canvas(2000,2000); // Scalable
+        int chunksWide = chunks[0].length;
+        int chunksHigh = chunks.length;
+        int tilesWide = chunksWide * Chunk.SIZE;
+        int tilesHigh = chunksHigh * Chunk.SIZE;
+        Canvas canvas = new Canvas(
+                tilesWide * TILE_SIZE,
+                tilesHigh * TILE_SIZE
+        );
         GraphicsContext gc = canvas.getGraphicsContext2D();
-    
-        gc.setLineWidth(5);
-        gc.strokeRect(1, 1, (canvas.getWidth()-1), (canvas.getHeight()-1));
-        //gc.strokeLine(1, 1, (canvas.getWidth()-1), 1);
+
+        drawChunkGrid(gc, chunks, canvas.getWidth(), canvas.getHeight());
     
         canvas.setOnMouseClicked(event -> {
             double x = event.getX(), y = event.getY();
+            int tileX = Math.min((int) (x / TILE_SIZE), tilesWide - 1);
+            int tileY = Math.min((int) (y / TILE_SIZE), tilesHigh - 1);
+            int chunkX = tileX / Chunk.SIZE;
+            int chunkY = tileY / Chunk.SIZE;
+            int localX = tileX % Chunk.SIZE;
+            int localY = tileY % Chunk.SIZE;
+            Biome biome = chunks[chunkY][chunkX].getBiome(localX, localY);
             statusLabel.setText(
-                String.format("| X: %.0f  Y: %.0f", x, y)
+                    String.format(
+                            "| Tile: %d, %d  |  Chunk: %d, %d  |  %s",
+                            tileX, tileY, chunkX, chunkY, biome
+                    )
             );
+            // create structure of selected on that tile  
+            // if we have the resources
+            
         });
-        
-
-        //VBox canvas = new VBox(canvasLabel);
-        //canvas.getStyleClass().add("canvas");
-        //canvas.setAlignment(Pos.CENTER);
         return canvas;
+    }
+
+    private void drawChunkGrid(GraphicsContext gc, Chunk[][] chunkGrid,
+                               double canvasWidth, double canvasHeight) {
+        for (int chunkY = 0; chunkY < chunkGrid.length; chunkY++) {
+            for (int chunkX = 0; chunkX < chunkGrid[chunkY].length; chunkX++) {
+                Chunk chunk = chunkGrid[chunkY][chunkX];
+
+                for (int localY = 0; localY < Chunk.SIZE; localY++) {
+                    double pixelY =
+                            (chunkY * Chunk.SIZE + localY) * TILE_SIZE;
+
+                    for (int localX = 0; localX < Chunk.SIZE; localX++) {
+                        double pixelX =
+                                (chunkX * Chunk.SIZE + localX) * TILE_SIZE;
+                        Biome biome = chunk.getBiome(localX, localY);
+
+                        gc.setFill(BIOME_COLORS.get(biome));
+                        gc.fillRect(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
+                    }
+                }
+            }
+        }
+
+        gc.setStroke(Color.rgb(30, 30, 30, 0.35));
+        gc.setLineWidth(0.5);
+        for (int tileX = 0; tileX <= canvasWidth / TILE_SIZE; tileX++) {
+            double x = tileX * TILE_SIZE;
+            gc.strokeLine(x, 0, x, canvasHeight);
+        }
+        for (int tileY = 0; tileY <= canvasHeight / TILE_SIZE; tileY++) {
+            double y = tileY * TILE_SIZE;
+            gc.strokeLine(0, y, canvasWidth, y);
+        }
     }
 
     private VBox createBottomPanel() {

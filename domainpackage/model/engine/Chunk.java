@@ -1,4 +1,4 @@
-package domainpackage.engine;
+package domainpackage.model.engine;
 
 public class Chunk {
     public static final int SIZE = 16;

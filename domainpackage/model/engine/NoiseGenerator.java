@@ -1,4 +1,4 @@
-package domainpackage.engine;
+package domainpackage.model.engine;
 
 import java.util.Random;
 
