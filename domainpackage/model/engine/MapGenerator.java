@@ -59,4 +59,7 @@ public class MapGenerator {
     public NoiseGenerator getNoiseGenerator() {
         return noise;
     }
+    
+    public int getChunksWide(){return this.chunksWide;}
+    public int getChunksHigh(){return this.chunksHigh;}
 }
