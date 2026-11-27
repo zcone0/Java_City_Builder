@@ -10,16 +10,24 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.util.function.IntConsumer;
+
 public class MenuOverlay extends StackPane {
     private Runnable mainMenuAction;
     private Runnable hideAction;
     private boolean pauseVisible;
+    
+    private IntConsumer saveAction;
 
     public MenuOverlay(Pane background) {
         getStyleClass().add("menu-overlay");
         setVisible(false);
         setAlignment(Pos.CENTER);
         setPickOnBounds(true);
+    }
+    
+    public void setSaveAction(IntConsumer action) {
+        saveAction = action;
     }
 
     public void setMainMenuAction(Runnable action) {
@@ -69,6 +77,8 @@ public class MenuOverlay extends StackPane {
         slots.getStyleClass().add("save-slots");
 
         for (int slot = 1; slot <= 5; slot++) {
+            final int slotNumber = slot;
+            
             HBox row = new HBox();
             row.getStyleClass().add("save-slot-row");
 
@@ -78,6 +88,11 @@ public class MenuOverlay extends StackPane {
 
             Button saveButton = new Button("Save");
             saveButton.getStyleClass().add("save-slot-button");
+            saveButton.setOnAction(event -> {
+                if (saveAction != null) {
+                    saveAction.accept(slotNumber);
+                }
+            });
             row.getChildren().addAll(slotLabel, saveButton);
             slots.getChildren().add(row);
         }

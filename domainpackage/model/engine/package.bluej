@@ -1,15 +1,21 @@
 #BlueJ package file
+dependency1.from=MapGenerator
+dependency1.to=NoiseGenerator
+dependency1.type=UsesDependency
+dependency2.from=MapGenerator
+dependency2.to=Chunk
+dependency2.type=UsesDependency
 objectbench.height=66
-objectbench.width=302
+objectbench.width=267
 package.divider.horizontal=0.6001742160278745
 package.divider.vertical=0.71484375
 package.editor.height=162
-package.editor.width=190
-package.editor.x=1018
+package.editor.width=155
+package.editor.x=1143
 package.editor.y=22
-package.frame.height=163
-package.frame.width=326
-package.numDependencies=0
+package.frame.height=255
+package.frame.width=201
+package.numDependencies=2
 package.numTargets=4
 package.showExtends=true
 package.showUses=true

@@ -22,6 +22,7 @@ import javafx.scene.paint.Color;
 import domainpackage.model.engine.Biome;
 import domainpackage.model.engine.Chunk;
 import domainpackage.model.engine.MapGenerator;
+import domainpackage.model.engine.NoiseGenerator;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -55,14 +56,19 @@ public class MainScreen extends BorderPane {
     private final VBox optionsSection = new VBox();
     private final ScrollPane gameScrollPane;
     private final Chunk[][] chunks;
+    
+    private MapGenerator mapGen;
 
     public MainScreen() {
-        chunks = new MapGenerator().generateChunks();
+        mapGen = new MapGenerator();
+        chunks = mapGen.generateChunks();
         getStyleClass().add("main-screen");
         gameScrollPane = createPanableGrid();
         setCenter(gameScrollPane);
         setBottom(createBottomPanel());
     }
+    
+    public MapGenerator getMapGenerator(){return mapGen;}
     
     private ScrollPane createPanableGrid(){
         ScrollPane grid = new ScrollPane();

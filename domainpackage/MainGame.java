@@ -3,6 +3,7 @@ package domainpackage;
 import domainpackage.view.MainScreen;
 import domainpackage.view.MainMenuScreen;
 import domainpackage.view.MenuOverlay;
+import domainpackage.model.persistence.SaveGame;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.effect.GaussianBlur;
@@ -20,6 +21,12 @@ public class MainGame extends Application {
         MenuOverlay menuOverlay = new MenuOverlay(gameContainer);
         gameContainer.getChildren().add(menuOverlay);
         menuOverlay.setHideAction(() -> mainScreen.setEffect(null));
+        
+        SaveGame saveController = new SaveGame(mainScreen);
+        menuOverlay.setSaveAction(slot -> {
+            System.out.println("Saving in slot "+slot);
+            saveController.saveAll(slot);
+        });
 
         MainMenuScreen mainMenuScreen = new MainMenuScreen();
         StackPane appRoot = new StackPane(mainMenuScreen, gameContainer);
@@ -76,6 +83,7 @@ public class MainGame extends Application {
                 }
             }
         });
+        
 
         appRoot.requestFocus();
     }
