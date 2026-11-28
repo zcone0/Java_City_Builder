@@ -24,6 +24,7 @@ import domainpackage.model.engine.Chunk;
 import domainpackage.model.engine.MapGenerator;
 import domainpackage.model.engine.NoiseGenerator;
 import domainpackage.model.structure.structureColors;
+import domainpackage.controller.GridController;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -59,6 +60,8 @@ public class MainScreen extends BorderPane {
     private final Chunk[][] chunks;
     
     private MapGenerator mapGen;
+    
+    private GridController gridController;
 
     public MainScreen() {
         // when load save is clicked, use the diff map gen constructor
@@ -68,12 +71,15 @@ public class MainScreen extends BorderPane {
         this.mapGen = mapGen;
         chunks = mapGen.generateChunks();
         getStyleClass().add("main-screen");
+        gridController = new GridController();
         gameScrollPane = createPanableGrid();
         setCenter(gameScrollPane);
         setBottom(createBottomPanel());
     }
     
     public MapGenerator getMapGenerator(){return mapGen;}
+    
+    public GridController getGridController(){return gridController;}
     
     private ScrollPane createPanableGrid(){
         ScrollPane grid = new ScrollPane();
@@ -88,6 +94,16 @@ public class MainScreen extends BorderPane {
         grid.getStyleClass().add("scroll-pane");
         
         return grid;
+    }
+    
+    private void buildTile(int tileX, int tileY, GraphicsContext gc){
+        structureColors structEnum = getStructureEnum(selectedOption.getText()); 
+        if(gridController.createTile(tileX, tileY, structEnum)){
+            int structColor = structEnum.getHexColor();
+            
+            gc.setFill(Color.rgb((structColor >> 16) & 0xff, (structColor >> 8) & 0xff, structColor & 0xff));
+            gc.fillRect(tileX*TILE_SIZE, tileY*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
     }
 
     private Canvas createCanvas() {
@@ -119,10 +135,7 @@ public class MainScreen extends BorderPane {
             
             //System.out.println(getStructureEnum(selectedOption.getText()).getHexColor());
             if(biome.isBuildable()){
-                int structColor = getStructureEnum(selectedOption.getText()).getHexColor();
-                
-                gc.setFill(Color.rgb((structColor >> 16) & 0xff, (structColor >> 8) & 0xff, structColor & 0xff));
-                gc.fillRect(tileX*TILE_SIZE, tileY*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                buildTile(tileX, tileY, gc);
             }
         });
         return canvas;
