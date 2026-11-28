@@ -75,6 +75,8 @@ public class MainScreen extends BorderPane {
         gameScrollPane = createPanableGrid();
         setCenter(gameScrollPane);
         setBottom(createBottomPanel());
+        
+        // draw hashmap grid from SaveData
     }
     
     public MapGenerator getMapGenerator(){return mapGen;}

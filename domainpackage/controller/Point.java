@@ -4,6 +4,6 @@ package domainpackage.controller;
 /**
  * Point for just x and y
  */
-public record Point(int x, int y)
-{
-}
+import java.io.Serializable;
+
+public record Point(int x, int y) implements Serializable {}
