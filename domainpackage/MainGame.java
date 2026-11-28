@@ -4,6 +4,8 @@ import domainpackage.view.MainScreen;
 import domainpackage.view.MainMenuScreen;
 import domainpackage.view.MenuOverlay;
 import domainpackage.model.persistence.SaveGame;
+import domainpackage.model.persistence.LoadGame;
+import domainpackage.model.persistence.SaveData;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.effect.GaussianBlur;
@@ -36,6 +38,12 @@ public class MainGame extends Application {
             appRoot.getChildren().get(0).setVisible(false);
             gameContainer.setVisible(true);
             mainScreen.requestFocus();
+        });
+        
+        LoadGame loadGame = new LoadGame();
+        mainMenuScreen.setLoadAction(slot -> {
+            System.out.println("Loading from slot "+slot);
+            loadGame.load(slot).ifPresent(data -> startGameFrom(data));
         });
 
         menuOverlay.setMainMenuAction(() -> {
@@ -86,6 +94,10 @@ public class MainGame extends Application {
         
 
         appRoot.requestFocus();
+    }
+    
+    private void startGameFrom(SaveData data){
+        // TODO: load this shi
     }
 
     public static void main(String[] args) {
