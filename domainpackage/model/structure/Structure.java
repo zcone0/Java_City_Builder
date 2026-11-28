@@ -48,7 +48,7 @@ public abstract class Structure implements StructureInterface
 
     public abstract double getCostToBuild(); // gotta cost something
 
-    public abstract int getNumEmployeePositions(); // for estimating scores, like 'happieness'
+    public abstract int getNumEmployeePositions(); // for estimating scores, like 'happiness'
     
     // public abstract ObjectType getStructureImage(); // if we need this
     
