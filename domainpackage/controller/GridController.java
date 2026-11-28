@@ -13,11 +13,18 @@ import domainpackage.model.structure.structureColors;
 public class GridController
 {
     // instance variables 
-    private final Map<Point, structureColors> grid = new HashMap<>();
+    private final Map<Point, structureColors> grid;
     
     /**
      * Constructor for objects of class GridController
      */
+    public GridController(){
+        this(new HashMap<>());
+    }
+    
+    public GridController(Map<Point, structureColors> grid){
+        this.grid = grid;
+    }
     
     public Map<Point, structureColors> getGrid(){return grid;}
     

@@ -6,4 +6,7 @@ package domainpackage.controller;
  */
 import java.io.Serializable;
 
-public record Point(int x, int y) implements Serializable {}
+public record Point(int x, int y) implements Serializable {
+    public int getX(){return x;}
+    public int getY(){return y;}
+}
