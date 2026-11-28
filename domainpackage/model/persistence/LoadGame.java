@@ -26,11 +26,16 @@ public class LoadGame
                 if (i > 0) values.put(line.substring(0, i).trim(), line.substring(i + 3).trim());
             }
 
+            Map<Point, structureColors> grid = loadGrid(slot);
+            if (grid == null) {
+                return Optional.empty();
+            }
+
             return Optional.of(new SaveData(
                 Long.parseLong(values.get("seed")),
                 Integer.parseInt(values.get("chunksWide")),
                 Integer.parseInt(values.get("chunksHigh")),
-                loadGrid(slot)));
+                grid));
         } catch (IOException | NumberFormatException e) {
             System.err.println("Load failed: " + e);
             return Optional.empty();
