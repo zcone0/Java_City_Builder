@@ -60,7 +60,11 @@ public class MainScreen extends BorderPane {
     private MapGenerator mapGen;
 
     public MainScreen() {
-        mapGen = new MapGenerator();
+        // when load save is clicked, use the diff map gen constructor
+        this(new MapGenerator());
+    }
+    public MainScreen(MapGenerator mapGen){
+        this.mapGen = mapGen;
         chunks = mapGen.generateChunks();
         getStyleClass().add("main-screen");
         gameScrollPane = createPanableGrid();

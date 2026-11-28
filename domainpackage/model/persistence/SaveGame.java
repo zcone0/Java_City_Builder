@@ -25,6 +25,7 @@ public class SaveGame
         this.mainScreen = mainScreen;
         this.mapGen = mainScreen.getMapGenerator();
     }
+    
     public void saveAll(int slot){
         FILENAME = "saveFile"+slot+".txt";
         // Overwrite file

@@ -11,11 +11,15 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import java.util.function.IntConsumer;
 
 import java.net.URL;
 
 public class MainMenuScreen extends StackPane {
     private final Button startButton = new Button("Start");
+    private final Button loadButton = new Button("Load");
+    
+    private IntConsumer loadAction;
 
     public MainMenuScreen() {
         final Button quitButton = new Button("Quit");
@@ -43,6 +47,9 @@ public class MainMenuScreen extends StackPane {
 
     public void setStartAction(Runnable action) {
         startButton.setOnAction(event -> action.run());
+    }
+    public void setLoadAction(IntConsumer action){
+        loadAction = action;
     }
 
     private Node createBackground() {
