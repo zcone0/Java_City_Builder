@@ -104,7 +104,7 @@ public class MainGame extends Application {
     
     private void startGameFrom(SaveData data){
         MapGenerator gen = new MapGenerator(data.seed(), data.chunksWide(), data.chunksHigh());
-        mainScreen = new MainScreen(gen);
+        mainScreen = new MainScreen(gen, data.grid());
         gameContainer.getChildren().set(0, mainScreen);
         mainMenuScreen.setVisible(false);
         gameContainer.setVisible(true);

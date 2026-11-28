@@ -1,6 +1,7 @@
 package domainpackage.view;
 
 import java.util.List;
+import java.util.*;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -24,7 +25,9 @@ import domainpackage.model.engine.Chunk;
 import domainpackage.model.engine.MapGenerator;
 import domainpackage.model.engine.NoiseGenerator;
 import domainpackage.model.structure.structureColors;
+
 import domainpackage.controller.GridController;
+import domainpackage.controller.Point;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -59,24 +62,27 @@ public class MainScreen extends BorderPane {
     private final ScrollPane gameScrollPane;
     private final Chunk[][] chunks;
     
+    private Canvas canvas;
+    
     private MapGenerator mapGen;
     
     private GridController gridController;
 
     public MainScreen() {
         // when load save is clicked, use the diff map gen constructor
-        this(new MapGenerator());
+        this(new MapGenerator(), new HashMap<>());
     }
-    public MainScreen(MapGenerator mapGen){
+    public MainScreen(MapGenerator mapGen, Map<Point, structureColors> grid){
         this.mapGen = mapGen;
         chunks = mapGen.generateChunks();
         getStyleClass().add("main-screen");
-        gridController = new GridController();
+        gridController = new GridController(grid);
         gameScrollPane = createPanableGrid();
         setCenter(gameScrollPane);
         setBottom(createBottomPanel());
         
         // draw hashmap grid from SaveData
+        drawLoadedTiles(this.canvas.getGraphicsContext2D());
     }
     
     public MapGenerator getMapGenerator(){return mapGen;}
@@ -88,7 +94,8 @@ public class MainScreen extends BorderPane {
         
         grid.setPannable(true);
         //grid.setPrefSize(300, 300);
-        grid.setContent(createCanvas());
+        this.canvas = createCanvas();
+        grid.setContent(this.canvas);
         
         grid.setFitToWidth(true);
         grid.setFitToHeight(true);
@@ -98,9 +105,16 @@ public class MainScreen extends BorderPane {
         return grid;
     }
     
-    private void buildTile(int tileX, int tileY, GraphicsContext gc){
-        structureColors structEnum = getStructureEnum(selectedOption.getText()); 
-        if(gridController.createTile(tileX, tileY, structEnum)){
+    private void drawLoadedTiles(GraphicsContext gc){
+        Map<Point, structureColors> grid = gridController.getGrid();
+        for(Point i : grid.keySet()){
+            System.out.println("Test");
+            buildTile(i.getX(), i.getY(), grid.get(i),  gc, true);
+        }
+    }
+    
+    private void buildTile(int tileX, int tileY, structureColors structEnum, GraphicsContext gc, boolean replace){
+        if(gridController.createTile(tileX, tileY, structEnum) || replace){
             int structColor = structEnum.getHexColor();
             
             gc.setFill(Color.rgb((structColor >> 16) & 0xff, (structColor >> 8) & 0xff, structColor & 0xff));
@@ -137,7 +151,7 @@ public class MainScreen extends BorderPane {
             
             //System.out.println(getStructureEnum(selectedOption.getText()).getHexColor());
             if(biome.isBuildable()){
-                buildTile(tileX, tileY, gc);
+                buildTile(tileX, tileY, getStructureEnum(selectedOption.getText()), gc, false);
             }
         });
         return canvas;
