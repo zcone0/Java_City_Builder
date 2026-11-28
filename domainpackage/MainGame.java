@@ -6,6 +6,7 @@ import domainpackage.view.MenuOverlay;
 import domainpackage.model.persistence.SaveGame;
 import domainpackage.model.persistence.LoadGame;
 import domainpackage.model.persistence.SaveData;
+import domainpackage.model.engine.MapGenerator;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.effect.GaussianBlur;
@@ -16,34 +17,38 @@ import javafx.stage.Stage;
 import java.net.URL;
 
 public class MainGame extends Application {
+    private MainScreen mainScreen;
+    private StackPane gameContainer;
+    private MainMenuScreen mainMenuScreen;
+    
     @Override
     public void start(Stage primaryStage) {
-        MainScreen mainScreen = new MainScreen();
-        StackPane gameContainer = new StackPane(mainScreen);
+        mainScreen = new MainScreen();
+        gameContainer = new StackPane(mainScreen);
         MenuOverlay menuOverlay = new MenuOverlay(gameContainer);
         gameContainer.getChildren().add(menuOverlay);
         menuOverlay.setHideAction(() -> mainScreen.setEffect(null));
-        
-        SaveGame saveController = new SaveGame(mainScreen);
+
+        // New SaveGame each time so it always sees the current mainScreen
         menuOverlay.setSaveAction(slot -> {
-            System.out.println("Saving in slot "+slot);
-            saveController.saveAll(slot);
+            System.out.println("Saving in slot " + slot);
+            new SaveGame(mainScreen).saveAll(slot);
         });
 
-        MainMenuScreen mainMenuScreen = new MainMenuScreen();
+        mainMenuScreen = new MainMenuScreen();
         StackPane appRoot = new StackPane(mainMenuScreen, gameContainer);
         gameContainer.setVisible(false);
 
         mainMenuScreen.setStartAction(() -> {
-            appRoot.getChildren().get(0).setVisible(false);
+            mainMenuScreen.setVisible(false);
             gameContainer.setVisible(true);
             mainScreen.requestFocus();
         });
-        
+
         LoadGame loadGame = new LoadGame();
         mainMenuScreen.setLoadAction(slot -> {
-            System.out.println("Loading from slot "+slot);
-            loadGame.load(slot).ifPresent(data -> startGameFrom(data));
+            System.out.println("Loading from slot " + slot);
+            loadGame.load(slot).ifPresent(this::startGameFrom);
         });
 
         menuOverlay.setMainMenuAction(() -> {
@@ -62,8 +67,7 @@ public class MainGame extends Application {
         if (stylesheetResource == null) {
             throw new IllegalStateException("Could not find resources/assets/ui/styles.css");
         }
-        String stylesheet = stylesheetResource.toExternalForm();
-        scene.getStylesheets().add(stylesheet);
+        scene.getStylesheets().add(stylesheetResource.toExternalForm());
 
         primaryStage.setTitle("EquiCity");
         primaryStage.setMinWidth(960);
@@ -91,13 +95,17 @@ public class MainGame extends Application {
                 }
             }
         });
-        
 
         appRoot.requestFocus();
     }
     
     private void startGameFrom(SaveData data){
-        // TODO: load this shi
+        MapGenerator gen = new MapGenerator(data.seed(), data.chunksWide(), data.chunksHigh());
+        mainScreen = new MainScreen(gen);
+        gameContainer.getChildren().set(0, mainScreen);
+        mainMenuScreen.setVisible(false);
+        gameContainer.setVisible(true);
+        mainScreen.requestFocus();
     }
 
     public static void main(String[] args) {
