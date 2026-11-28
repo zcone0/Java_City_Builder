@@ -64,7 +64,11 @@ public class MainMenuScreen extends StackPane {
         loadAction = action;
     }
     
-    private void startBox(){
+    // TODO: this was my attempt to create a panel that pops up after start button which displays:
+    // Start a new game 
+    // OR
+    // select one of the 5 save slots to load
+    private void startBox(){ 
         Label heading = new Label("START");
         heading.getStyleClass().add("overlay-heading");
 
