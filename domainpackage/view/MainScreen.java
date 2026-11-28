@@ -118,10 +118,12 @@ public class MainScreen extends BorderPane {
             // if we have the resources
             
             //System.out.println(getStructureEnum(selectedOption.getText()).getHexColor());
-            int structColor = getStructureEnum(selectedOption.getText()).getHexColor();
-            
-            gc.setFill(Color.rgb((structColor >> 16) & 0xff, (structColor >> 8) & 0xff, structColor & 0xff));
-            gc.fillRect(tileX*TILE_SIZE, tileY*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            if(biome.isBuildable()){
+                int structColor = getStructureEnum(selectedOption.getText()).getHexColor();
+                
+                gc.setFill(Color.rgb((structColor >> 16) & 0xff, (structColor >> 8) & 0xff, structColor & 0xff));
+                gc.fillRect(tileX*TILE_SIZE, tileY*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
         });
         return canvas;
     }
@@ -139,8 +141,33 @@ public class MainScreen extends BorderPane {
                 return structureColors.PARK;   
             case "Store":
                 return structureColors.STORE;
+            case "Road":
+                return structureColors.ROAD;
+            case "Power Plant":
+                return structureColors.POWERPLANT;
+            case "Water Tower":
+                return structureColors.WATERTOWER;
+            case "School":
+                return structureColors.SCHOOL;
+            case "Hospital":
+                return structureColors.HOSPITAL;
+            case "Police Station":
+                return structureColors.POPOSTATION;
+            case "Fire Station":
+                return structureColors.FIRESTATION;
+            case "Transit Stop":
+                return structureColors.BUSSTOP;
+            case "Library":
+                return structureColors.LIBRARY;
+            case "Stadium":
+                return structureColors.STADIUM;
             default:
                 return structureColors.BLACK;
+            /*
+             * "Road", "Store", "Park", "Power Plant", "Water Tower", "School",
+            "Hospital", "Police Station", "Fire Station", "Transit Stop",
+            "Library", "Stadium"
+             */
         }
     }
 

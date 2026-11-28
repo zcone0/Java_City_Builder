@@ -21,8 +21,8 @@ public enum Biome {
     public int getDebugColorHex() { return debugColorHex; }
 
     public static Biome fromHeight(float height) {
-        if (height < 0.42f) return OCEAN;
-        if (height < 0.45f) return BEACH;
+        if (height < 0.41f) return OCEAN;
+        if (height < 0.44f) return BEACH;
         if (height < 0.60f) return PLAINS;
         return FOREST;
     }
