@@ -23,6 +23,7 @@ import domainpackage.model.engine.Biome;
 import domainpackage.model.engine.Chunk;
 import domainpackage.model.engine.MapGenerator;
 import domainpackage.model.engine.NoiseGenerator;
+import domainpackage.model.structure.structureColors;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -47,7 +48,7 @@ public class MainScreen extends BorderPane {
     }
 
     private static final List<String> BUILD_OPTIONS = List.of(
-            "Road", "Path", "Park", "Power Plant", "Water Tower", "School",
+            "Road", "Store", "Park", "Power Plant", "Water Tower", "School",
             "Hospital", "Police Station", "Fire Station", "Transit Stop",
             "Library", "Stadium");
 
@@ -111,17 +112,36 @@ public class MainScreen extends BorderPane {
             int localX = tileX % Chunk.SIZE;
             int localY = tileY % Chunk.SIZE;
             Biome biome = chunks[chunkY][chunkX].getBiome(localX, localY);
-            statusLabel.setText(
-                    String.format(
-                            "| Tile: %d, %d  |  Chunk: %d, %d  |  %s",
-                            tileX, tileY, chunkX, chunkY, biome
-                    )
-            );
+            statusLabel.setText(String.format("| Tile: %d, %d  |  %s", tileX, tileY, biome));
+            // String.format("| Tile: %d, %d  |  Chunk: %d, %d  |  %s",tileX, tileY, chunkX, chunkY, biome)
             // create structure of selected on that tile  
             // if we have the resources
             
+            //System.out.println(getStructureEnum(selectedOption.getText()).getHexColor());
+            int structColor = getStructureEnum(selectedOption.getText()).getHexColor();
+            
+            gc.setFill(Color.rgb((structColor >> 16) & 0xff, (structColor >> 8) & 0xff, structColor & 0xff));
+            gc.fillRect(tileX*TILE_SIZE, tileY*TILE_SIZE, TILE_SIZE, TILE_SIZE);
         });
         return canvas;
+    }
+    
+    private structureColors getStructureEnum(String structureName){
+        // TODO: fix and add on
+        switch(structureName){
+            case "Low Density Residential":
+                return structureColors.HOUSE;
+            case "Medium Density Residential":
+                return structureColors.TOWNHOUSE;
+            case "High Density Residential":
+                return structureColors.APARTMENT;
+            case "Park":
+                return structureColors.PARK;   
+            case "Store":
+                return structureColors.STORE;
+            default:
+                return structureColors.BLACK;
+        }
     }
 
     private void drawChunkGrid(GraphicsContext gc, Chunk[][] chunkGrid,
