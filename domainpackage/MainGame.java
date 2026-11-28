@@ -7,6 +7,7 @@ import domainpackage.model.persistence.SaveGame;
 import domainpackage.model.persistence.LoadGame;
 import domainpackage.model.persistence.SaveData;
 import domainpackage.model.engine.MapGenerator;
+import domainpackage.controller.GridController;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.effect.GaussianBlur;
@@ -21,6 +22,7 @@ public class MainGame extends Application {
     private StackPane gameContainer;
     private MainMenuScreen mainMenuScreen;
     
+    
     @Override
     public void start(Stage primaryStage) {
         mainScreen = new MainScreen();
@@ -28,6 +30,7 @@ public class MainGame extends Application {
         MenuOverlay menuOverlay = new MenuOverlay(gameContainer);
         gameContainer.getChildren().add(menuOverlay);
         menuOverlay.setHideAction(() -> mainScreen.setEffect(null));
+
 
         // New SaveGame each time so it always sees the current mainScreen
         menuOverlay.setSaveAction(slot -> {

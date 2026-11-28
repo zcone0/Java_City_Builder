@@ -7,6 +7,8 @@ import domainpackage.MainGame;
 import domainpackage.model.engine.MapGenerator;
 import domainpackage.model.engine.NoiseGenerator;
 
+import domainpackage.controller.GridController;
+
 import domainpackage.view.MainScreen;
 
 
@@ -48,6 +50,11 @@ public class SaveGame
         saveItem("seed", Long.toString(seed));
         saveItem("chunksWide", Integer.toString(chunksWide));
         saveItem("chunksHigh", Integer.toString(chunksHigh));
+        return true;
+    }
+    
+    public boolean saveGrid(){
+        
         return true;
     }
     
