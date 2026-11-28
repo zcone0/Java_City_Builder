@@ -3,6 +3,11 @@ package domainpackage.model.persistence;
 import java.io.*;
 import java.util.*;
 
+import domainpackage.model.structure.structureColors;
+
+import domainpackage.controller.GridController;
+import domainpackage.controller.Point;
+
 /**
  * Loading the game!
  */
@@ -20,13 +25,39 @@ public class LoadGame
                 int i = line.indexOf(" : ");
                 if (i > 0) values.put(line.substring(0, i).trim(), line.substring(i + 3).trim());
             }
+
             return Optional.of(new SaveData(
                 Long.parseLong(values.get("seed")),
                 Integer.parseInt(values.get("chunksWide")),
-                Integer.parseInt(values.get("chunksHigh"))));
+                Integer.parseInt(values.get("chunksHigh")),
+                loadGrid(slot)));
         } catch (IOException | NumberFormatException e) {
             System.err.println("Load failed: " + e);
             return Optional.empty();
         }
+    }
+    
+    // Loads hashmap but does not paint the tiles
+    public Map<Point, structureColors> loadGrid(int slot){
+        try(
+            InputStream file = new FileInputStream("saveFile" + slot +".ser");
+            InputStream buffer = new BufferedInputStream(file);
+            ObjectInput input = new ObjectInputStream (buffer);
+        ){
+            //deserialize the List
+            Map<Point, structureColors> recoveredMap = (Map<Point, structureColors>)input.readObject();
+            //display its data
+            for(Point i : recoveredMap.keySet()){
+                System.out.println("key: " + i + " value: " + recoveredMap.get(i));
+            }
+            return recoveredMap;
+        }
+        catch(ClassNotFoundException ex){
+            System.err.println("Cannot perform input, Class not found: " + ex);
+        }
+        catch(IOException ex){
+            System.err.println("Cannot perform input: " + ex);
+        }
+        return null;
     }
 }

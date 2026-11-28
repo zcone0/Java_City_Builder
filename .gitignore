@@ -27,6 +27,7 @@ buildNumber.properties
 *.ear
 *.log
 *.txt
+*.ser
 hs_err_pid*
 
 # VS Code & OS specific files
