@@ -108,13 +108,12 @@ public class MainScreen extends BorderPane {
     private void drawLoadedTiles(GraphicsContext gc){
         Map<Point, structureColors> grid = gridController.getGrid();
         for(Point i : grid.keySet()){
-            System.out.println("Test");
             buildTile(i.getX(), i.getY(), grid.get(i),  gc, true);
         }
     }
     
     private void buildTile(int tileX, int tileY, structureColors structEnum, GraphicsContext gc, boolean replace){
-        if(gridController.createTile(tileX, tileY, structEnum) || replace){
+        if(gridController.createTile(tileX, tileY, structEnum, replace)){
             int structColor = structEnum.getHexColor();
             
             gc.setFill(Color.rgb((structColor >> 16) & 0xff, (structColor >> 8) & 0xff, structColor & 0xff));

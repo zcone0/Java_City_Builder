@@ -28,16 +28,16 @@ public class GridController
     
     public Map<Point, structureColors> getGrid(){return grid;}
     
-    public boolean createTile(int x, int y, structureColors structEnum){
+    public boolean createTile(int x, int y, structureColors structEnum, boolean replace){
         structureColors tileOcc = grid.get(new Point(x, y));
-        if(tileOcc == null){
+        if(tileOcc == null || replace){
             grid.put(new Point(x, y), structEnum);
+            return true;
         }
         else{
             System.out.println("Tile ("+x+", "+y+") is occupied with a "+tileOcc);
             return false; // tile occupied
         }
-        return true;
         // do other stuff?
     }
 }
