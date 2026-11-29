@@ -22,6 +22,7 @@ public class ResidentialZone extends Structure
     @Override
     public double getDailyIncome(){
         return 0.0; // Household income
+        // Philip - I'd likely factor in the income of industrial and commerical zones around and average
     }
 
     @Override

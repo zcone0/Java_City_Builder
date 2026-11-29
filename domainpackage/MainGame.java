@@ -10,6 +10,7 @@ import domainpackage.model.engine.MapGenerator;
 import domainpackage.controller.GridController;
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.StackPane;
@@ -51,7 +52,15 @@ public class MainGame extends Application {
         LoadGame loadGame = new LoadGame();
         mainMenuScreen.setLoadAction(slot -> {
             System.out.println("Loading from slot " + slot);
-            loadGame.load(slot).ifPresent(this::startGameFrom);
+            loadGame.load(slot).ifPresentOrElse(
+                this::startGameFrom,
+                () -> {
+                    Alert alert = new Alert(Alert.AlertType.WARNING);
+                    alert.setTitle("Load Game");
+                    alert.setHeaderText("Unable to load Save Slot " + slot);
+                    alert.setContentText("The slot is empty or its save data could not be read.");
+                    alert.showAndWait();
+                });
         });
 
         menuOverlay.setMainMenuAction(() -> {

@@ -15,6 +15,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import java.util.function.IntConsumer;
+import javafx.scene.layout.Pane;
 
 import java.net.URL;
 
@@ -23,7 +24,21 @@ public class MainMenuScreen extends StackPane {
     private final Button loadButton = new Button("Load");
     
     private IntConsumer loadAction;
+    
+    private VBox createPanel(String title) {
+        Label heading = new Label(title);
+        heading.getStyleClass().add("overlay-heading");
 
+        VBox panel = new VBox(12);
+        panel.getStyleClass().add("overlay-panel");
+        panel.setAlignment(Pos.TOP_CENTER);
+        panel.setPrefWidth(340);
+        panel.setMaxWidth(340);
+        panel.setPadding(new Insets(24));
+        panel.getChildren().add(heading);
+        return panel;
+    }
+    
     public MainMenuScreen() {
         final Button quitButton = new Button("Quit");
         getStyleClass().add("main-menu-screen");
@@ -35,11 +50,35 @@ public class MainMenuScreen extends StackPane {
         quitButton.setMaxWidth(Double.MAX_VALUE);
         quitButton.setOnAction(event -> Platform.exit());
         
+        VBox panel = createPanel("Load Game");
+        panel.getStyleClass().add("saves-panel");
+        VBox slots = new VBox(8);
+        slots.getStyleClass().add("save-slots");
+
+        for (int slot = 1; slot <= 5; slot++) {
+            final int slotNumber = slot;
+            
+            HBox row = new HBox();
+            row.getStyleClass().add("save-slot-row");
+
+            Label slotLabel = new Label("Save Slot " + slot);
+            slotLabel.getStyleClass().add("save-slot-label");
+            HBox.setHgrow(slotLabel, Priority.ALWAYS);
+
+            Button saveButton = new Button("Load");
+            saveButton.getStyleClass().add("save-slot-button");
+            saveButton.setOnAction(event -> {
+                if (loadAction != null) {
+                    loadAction.accept(slotNumber);
+                }
+            });
+            row.getChildren().addAll(slotLabel, saveButton);
+            slots.getChildren().add(row);
+        }
+        
         loadButton.setOnAction(event -> {
-            if (loadAction != null) {
-                System.out.println("Loading save slot 1.");
-                loadAction.accept(1);
-            } // slot 1 rn, TODO: FIX
+            panel.getChildren().add(slots);
+            show(panel);
         });
 
         VBox menuBox = new VBox(10, startButton, loadButton, quitButton);
@@ -55,6 +94,13 @@ public class MainMenuScreen extends StackPane {
 
         setAlignment(Pos.CENTER);
         getChildren().addAll(createBackground(), createDarkeningLayer(), menuContent);
+    }
+    private void show(VBox panel) {
+        getChildren().clear();
+        Pane backdrop = new Pane();
+        backdrop.getStyleClass().add("overlay-backdrop");
+        getChildren().addAll(backdrop, panel);
+        setVisible(true);
     }
 
     public void setStartAction(Runnable action) {
