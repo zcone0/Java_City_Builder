@@ -113,7 +113,7 @@
 }
 
 .information-panel {
-    -fx-min-width: 300px;
+    -fx-min-width: 400px;
     -fx-pref-width: 30%;
     -fx-spacing: 8px;
     -fx-background-color: rgba(255, 255, 255, 0.28);
