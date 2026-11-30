@@ -7,17 +7,17 @@ public enum Biome {
     FOREST(true, 2.0f, 0x196F3D);
 
     private final boolean buildable;
-    private final float roadCostMultiplier;
+    private final float buildCostMultiplier;
     private final int debugColorHex;
 
-    Biome(boolean buildable, float roadCostMultiplier, int debugColorHex) {
+    Biome(boolean buildable, float buildCostMultiplier, int debugColorHex) {
         this.buildable = buildable;
-        this.roadCostMultiplier = roadCostMultiplier;
+        this.buildCostMultiplier = buildCostMultiplier;
         this.debugColorHex = debugColorHex;
     }
 
     public boolean isBuildable() { return buildable; }
-    public float getRoadCostMultiplier() { return roadCostMultiplier; }
+    public float getBuildCostMultiplier() { return buildCostMultiplier; }
     public int getDebugColorHex() { return debugColorHex; }
 
     public static Biome fromHeight(float height) {
