@@ -109,51 +109,6 @@ public class MainMenuScreen extends StackPane {
     public void setLoadAction(IntConsumer action){
         loadAction = action;
     }
-    
-    // TODO: this was my attempt to create a panel that pops up after start button which displays:
-    // Start a new game 
-    // OR
-    // select one of the 5 save slots to load
-    private void startBox(){ 
-        Label heading = new Label("START");
-        heading.getStyleClass().add("overlay-heading");
-
-        VBox panel = new VBox(12);
-        panel.getStyleClass().add("overlay-panel");
-        panel.setAlignment(Pos.TOP_CENTER);
-        panel.setPrefWidth(340);
-        panel.setMaxWidth(340);
-        panel.setPadding(new Insets(24));
-        panel.getChildren().add(heading);
-        panel.getStyleClass().add("saves-panel");
-        
-        VBox slots = new VBox(8);
-        slots.getStyleClass().add("save-slots");
-
-        for (int slot = 1; slot <= 5; slot++) {
-            final int slotNumber = slot;
-            
-            HBox row = new HBox();
-            row.getStyleClass().add("save-slot-row");
-
-            Label slotLabel = new Label("Save Slot " + slot);
-            slotLabel.getStyleClass().add("save-slot-label");
-            HBox.setHgrow(slotLabel, Priority.ALWAYS);
-
-            Button saveButton = new Button("Save");
-            saveButton.getStyleClass().add("save-slot-button");
-            saveButton.setOnAction(event -> {
-                if (loadAction != null) {
-                    loadAction.accept(slotNumber);
-                }
-            });
-            row.getChildren().addAll(slotLabel, saveButton);
-            slots.getChildren().add(row);
-        }
-
-        panel.getChildren().add(slots);
-        
-    }
 
     private Node createBackground() {
         URL backgroundResource = MainMenuScreen.class.getResource("/assets/background.png");
