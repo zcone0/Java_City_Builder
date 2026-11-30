@@ -42,7 +42,6 @@ public class LoadGame
         }
     }
     
-    // Loads hashmap but does not paint the tiles
     public Map<Point, structureColors> loadGrid(int slot){
         try(
             InputStream file = new FileInputStream("saveFile" + slot +".ser");
