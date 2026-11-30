@@ -25,6 +25,25 @@ public class MainMenuScreen extends StackPane {
     
     private IntConsumer loadAction;
     
+    private ImageView createTitleImage() {
+        URL titleResource = MainMenuScreen.class.getResource("/assets/Menu_Title.png");
+        if (titleResource == null) {
+            throw new IllegalStateException("Missing menu title image: /assets/Menu_Title.png");
+        }
+
+        Image titleImage = new Image(titleResource.toExternalForm());
+        if (titleImage.isError()) {
+            throw new IllegalStateException(
+                    "Unable to load menu title image: /assets/Menu_Title.png",
+                    titleImage.getException());
+        }
+
+        ImageView titleImageView = new ImageView(titleImage);
+        titleImageView.setFitWidth(800);
+        titleImageView.setPreserveRatio(true);
+        return titleImageView;
+    }
+
     private VBox createPanel(String title) {
         Label heading = new Label(title);
         heading.getStyleClass().add("overlay-heading");
@@ -85,10 +104,7 @@ public class MainMenuScreen extends StackPane {
         menuBox.getStyleClass().add("main-menu-box");
         menuBox.setAlignment(Pos.CENTER);
 
-        Label title = new Label("EquiCity");
-        title.getStyleClass().add("main-menu-title");
-
-        VBox menuContent = new VBox(18, title, menuBox);
+        VBox menuContent = new VBox(18, createTitleImage(), menuBox);
         menuContent.getStyleClass().add("main-menu-content");
         menuContent.setAlignment(Pos.CENTER);
 
