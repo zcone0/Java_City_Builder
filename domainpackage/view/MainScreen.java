@@ -142,8 +142,11 @@ public class MainScreen extends BorderPane {
             int chunkY = tileY / Chunk.SIZE;
             int localX = tileX % Chunk.SIZE;
             int localY = tileY % Chunk.SIZE;
+            
             Biome biome = chunks[chunkY][chunkX].getBiome(localX, localY);
-            statusLabel.setText(String.format("| Tile: %d, %d  |  %s", tileX, tileY, biome));
+            Map<Point, structureColors> grid = gridController.getGrid();
+            
+            statusLabel.setText(String.format("| Tile: %d, %d  |  %s  |  %s", tileX, tileY, biome, grid.get(new Point(tileX, tileY))));
             // String.format("| Tile: %d, %d  |  Chunk: %d, %d  |  %s",tileX, tileY, chunkX, chunkY, biome)
             // create structure of selected on that tile  
             // if we have the resources
@@ -419,9 +422,9 @@ public class MainScreen extends BorderPane {
     }
 
     private HBox createStatusBar() {
-        Label population = new Label("| Pop 100");
-        Label day = new Label("| Day 00 00:00");
-        Label money = new Label("| $0000");
+        Label population = new Label("|  Pop 100");
+        Label day = new Label("|  Day 00 00:00");
+        Label money = new Label("|  $0000");
         
 
         HBox statusBar = new HBox(statusLabel, population, day, money);
