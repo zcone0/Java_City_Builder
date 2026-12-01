@@ -26,9 +26,12 @@ public class MainMenuScreen extends StackPane {
     private IntConsumer loadAction;
     
     private ImageView createTitleImage() {
-        URL titleResource = MainMenuScreen.class.getResource("/assets/Menu_Title.png");
+        URL titleResource = MainMenuScreen.class.getResource("/resources/assets/Menu_Title.png");
         if (titleResource == null) {
-            throw new IllegalStateException("Missing menu title image: /assets/Menu_Title.png");
+            titleResource = MainMenuScreen.class.getResource("/assets/Menu_Title.png");
+        }
+        if (titleResource == null) {
+            throw new IllegalStateException("Missing menu title image: assets/Menu_Title.png");
         }
 
         Image titleImage = new Image(titleResource.toExternalForm());
