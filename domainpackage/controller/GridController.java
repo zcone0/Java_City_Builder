@@ -30,13 +30,21 @@ public class GridController
     
     public boolean createTile(int x, int y, structureColors structEnum, boolean replace){
         structureColors tileOcc = grid.get(new Point(x, y));
-        if(tileOcc == null || replace){
-            grid.put(new Point(x, y), structEnum);
-            return true;
-        }
-        else{
-            System.out.println("Tile ("+x+", "+y+") is occupied with a "+tileOcc);
-            return false; // tile occupied
+        boolean adjacentToRoad = grid.get(new Point(x + 1, y)) == structureColors.ROAD
+                || grid.get(new Point(x - 1, y)) == structureColors.ROAD
+                || grid.get(new Point(x, y + 1)) == structureColors.ROAD
+                || grid.get(new Point(x, y - 1)) == structureColors.ROAD;
+        if (adjacentToRoad || structEnum == structureColors.ROAD) {
+            if (tileOcc == null || replace) {
+                grid.put(new Point(x, y), structEnum);
+                return true;
+            } else {
+                System.out.println("Tile (" + x + ", " + y + ") is occupied with a " + tileOcc);
+                return false; // tile occupied
+            }
+        } else {
+         System.out.println("Building cannot be placed without an adjacent road!");
+         return false; //tile ineligible
         }
         // do other stuff?
     }
