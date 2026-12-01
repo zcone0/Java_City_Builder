@@ -76,6 +76,16 @@ public class MainMenuScreen extends StackPane {
         panel.getStyleClass().add("saves-panel");
         VBox slots = new VBox(8);
         slots.getStyleClass().add("save-slots");
+        Button back = new Button("Back");
+        back.getStyleClass().add("overlay-button");
+        back.setMaxWidth(Double.MAX_VALUE);
+        VBox menuBox = new VBox(10, startButton, loadButton, quitButton);
+        menuBox.getStyleClass().add("main-menu-box");
+        menuBox.setAlignment(Pos.CENTER);
+
+        VBox menuContent = new VBox(18, createTitleImage(), menuBox);
+        menuContent.getStyleClass().add("main-menu-content");
+        menuContent.setAlignment(Pos.CENTER);
 
         for (int slot = 1; slot <= 5; slot++) {
             final int slotNumber = slot;
@@ -97,19 +107,17 @@ public class MainMenuScreen extends StackPane {
             row.getChildren().addAll(slotLabel, saveButton);
             slots.getChildren().add(row);
         }
-        
+
+        back.setOnAction(event -> {
+            getChildren().clear();
+            setAlignment(Pos.CENTER);
+            getChildren().addAll(createBackground(), createDarkeningLayer(), menuContent);
+        });
+        panel.getChildren().addAll(back, slots);
+
         loadButton.setOnAction(event -> {
-            panel.getChildren().add(slots);
             show(panel);
         });
-
-        VBox menuBox = new VBox(10, startButton, loadButton, quitButton);
-        menuBox.getStyleClass().add("main-menu-box");
-        menuBox.setAlignment(Pos.CENTER);
-
-        VBox menuContent = new VBox(18, createTitleImage(), menuBox);
-        menuContent.getStyleClass().add("main-menu-content");
-        menuContent.setAlignment(Pos.CENTER);
 
         setAlignment(Pos.CENTER);
         getChildren().addAll(createBackground(), createDarkeningLayer(), menuContent);
