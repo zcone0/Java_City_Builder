@@ -25,23 +25,36 @@ public class MainMenuScreen extends StackPane {
     
     private IntConsumer loadAction;
     
-    private ImageView createTitleImage() {
+    private Node createTitleImage() {
         URL titleResource = MainMenuScreen.class.getResource("/assets/Menu_Title.png");
         if (titleResource == null) {
-            throw new IllegalStateException("Missing menu title image: /assets/Menu_Title.png");
+            titleResource = MainMenuScreen.class.getResource("/resources/assets/Menu_Title.png");
         }
-
-        Image titleImage = new Image(titleResource.toExternalForm());
-        if (titleImage.isError()) {
-            throw new IllegalStateException(
-                    "Unable to load menu title image: /assets/Menu_Title.png",
-                    titleImage.getException());
+        if (titleResource == null) {
+            System.err.println("Menu title image not found; displaying text title instead.");
+            return createTextTitle();
         }
+        try {
+            Image titleImage = new Image(titleResource.toExternalForm());
+            if (titleImage.isError()) {
+                System.err.println("Unable to load menu title image: " + titleImage.getException());
+                return createTextTitle();
+            }
 
-        ImageView titleImageView = new ImageView(titleImage);
-        titleImageView.setFitWidth(800);
-        titleImageView.setPreserveRatio(true);
-        return titleImageView;
+            ImageView titleImageView = new ImageView(titleImage);
+            titleImageView.setFitWidth(800);
+            titleImageView.setPreserveRatio(true);
+            return titleImageView;
+        } catch (IllegalStateException | IllegalArgumentException exception) {
+            System.err.println("Unable to create menu title image: " + exception.getMessage());
+            return createTextTitle();
+        }
+    }
+
+    private Label createTextTitle() {
+        Label title = new Label("EquiCity");
+        title.getStyleClass().add("main-menu-title");
+        return title;
     }
 
     private VBox createPanel(String title) {
