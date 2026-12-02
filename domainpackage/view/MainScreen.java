@@ -13,12 +13,14 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.ComboBox;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.scene.input.MouseButton;
 import javafx.scene.paint.Color;
 import domainpackage.model.engine.Biome;
 import domainpackage.model.engine.Chunk;
@@ -63,6 +65,10 @@ public class MainScreen extends BorderPane {
     private final Chunk[][] chunks;
     
     private Canvas canvas;
+    private Canvas interactionCanvas;
+    private boolean placingRoad;
+    private int lastRoadTileX;
+    private int lastRoadTileY;
     
     private MapGenerator mapGen;
     
@@ -95,7 +101,10 @@ public class MainScreen extends BorderPane {
         grid.setPannable(true);
         //grid.setPrefSize(300, 300);
         this.canvas = createCanvas();
-        grid.setContent(this.canvas);
+        this.interactionCanvas = new Canvas(canvas.getWidth(), canvas.getHeight());
+        StackPane mapLayer = new StackPane(canvas, interactionCanvas);
+        grid.setContent(mapLayer);
+        addCanvasInteractionHandlers();
         
         grid.setFitToWidth(true);
         grid.setFitToHeight(true);
@@ -134,29 +143,118 @@ public class MainScreen extends BorderPane {
 
         drawChunkGrid(gc, chunks, canvas.getWidth(), canvas.getHeight());
     
-        canvas.setOnMouseClicked(event -> {
-            double x = event.getX(), y = event.getY();
-            int tileX = Math.min((int) (x / TILE_SIZE), tilesWide - 1);
-            int tileY = Math.min((int) (y / TILE_SIZE), tilesHigh - 1);
+        return canvas;
+    }
+
+    private void addCanvasInteractionHandlers() {
+        interactionCanvas.setOnMouseMoved(event ->
+                drawHoverHighlight(event.getX(), event.getY()));
+        interactionCanvas.setOnMouseExited(event ->
+                interactionCanvas.getGraphicsContext2D().clearRect(
+                        0, 0, interactionCanvas.getWidth(), interactionCanvas.getHeight()));
+
+        interactionCanvas.setOnMousePressed(event -> {
+            if (event.isPrimaryButtonDown() && "Road".equals(selectedOption.getText())) {
+                placingRoad = true;
+                Point tile = tileAt(event.getX(), event.getY());
+                lastRoadTileX = tile.getX();
+                lastRoadTileY = tile.getY();
+                placeRoad(tile.getX(), tile.getY());
+                drawHoverHighlight(event.getX(), event.getY());
+                event.consume();
+            }
+        });
+        interactionCanvas.setOnMouseDragged(event -> {
+            if (placingRoad && event.isPrimaryButtonDown()) {
+                Point tile = tileAt(event.getX(), event.getY());
+                drawRoadLine(lastRoadTileX, lastRoadTileY, tile.getX(), tile.getY());
+                lastRoadTileX = tile.getX();
+                lastRoadTileY = tile.getY();
+                drawHoverHighlight(event.getX(), event.getY());
+                event.consume();
+            }
+        });
+        interactionCanvas.setOnMouseReleased(event -> {
+            if (placingRoad) {
+                placingRoad = false;
+                event.consume();
+            }
+        });
+        interactionCanvas.setOnMouseClicked(event -> {
+            if (event.getButton() != MouseButton.PRIMARY || "Road".equals(selectedOption.getText())) {
+                return;
+            }
+
+            Point tile = tileAt(event.getX(), event.getY());
+            int tileX = tile.getX();
+            int tileY = tile.getY();
             int chunkX = tileX / Chunk.SIZE;
             int chunkY = tileY / Chunk.SIZE;
             int localX = tileX % Chunk.SIZE;
             int localY = tileY % Chunk.SIZE;
-            
             Biome biome = chunks[chunkY][chunkX].getBiome(localX, localY);
             Map<Point, structureColors> grid = gridController.getGrid();
-            
-            statusLabel.setText(String.format("| Tile: %d, %d  |  %s  |  %s", tileX, tileY, biome, grid.get(new Point(tileX, tileY))));
-            // String.format("| Tile: %d, %d  |  Chunk: %d, %d  |  %s",tileX, tileY, chunkX, chunkY, biome)
-            // create structure of selected on that tile  
-            // if we have the resources
-            
-            //System.out.println(getStructureEnum(selectedOption.getText()).getHexColor());
-            if(biome.isBuildable()){
-                buildTile(tileX, tileY, getStructureEnum(selectedOption.getText()), gc, false);
+
+            statusLabel.setText(String.format("| Tile: %d, %d  |  %s  |  %s",
+                    tileX, tileY, biome, grid.get(tile)));
+            if (biome.isBuildable()) {
+                buildTile(tileX, tileY, getStructureEnum(selectedOption.getText()),
+                        canvas.getGraphicsContext2D(), false);
             }
         });
-        return canvas;
+    }
+
+    private Point tileAt(double x, double y) {
+        int tilesWide = (int) (canvas.getWidth() / TILE_SIZE);
+        int tilesHigh = (int) (canvas.getHeight() / TILE_SIZE);
+        int tileX = Math.max(0, Math.min((int) (x / TILE_SIZE), tilesWide - 1));
+        int tileY = Math.max(0, Math.min((int) (y / TILE_SIZE), tilesHigh - 1));
+        return new Point(tileX, tileY);
+    }
+
+    private void drawHoverHighlight(double x, double y) {
+        Point tile = tileAt(x, y);
+        GraphicsContext gc = interactionCanvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, interactionCanvas.getWidth(), interactionCanvas.getHeight());
+        gc.setFill(Color.rgb(255, 255, 255, 0.3));
+        gc.fillRect(tile.getX() * TILE_SIZE, tile.getY() * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        gc.setStroke(Color.rgb(255, 235, 80, 0.95));
+        gc.setLineWidth(2);
+        gc.strokeRect(tile.getX() * TILE_SIZE + 1, tile.getY() * TILE_SIZE + 1,
+                TILE_SIZE - 2, TILE_SIZE - 2);
+    }
+
+    private void placeRoad(int tileX, int tileY) {
+        int chunkX = tileX / Chunk.SIZE;
+        int chunkY = tileY / Chunk.SIZE;
+        Biome biome = chunks[chunkY][chunkX].getBiome(tileX % Chunk.SIZE, tileY % Chunk.SIZE);
+        if (biome.isBuildable()) {
+            buildTile(tileX, tileY, structureColors.ROAD, canvas.getGraphicsContext2D(), false);
+        }
+    }
+
+    private void drawRoadLine(int x0, int y0, int x1, int y1) {
+        int dx = Math.abs(x1 - x0);
+        int sx = x0 < x1 ? 1 : -1;
+        int dy = -Math.abs(y1 - y0);
+        int sy = y0 < y1 ? 1 : -1;
+        int error = dx + dy;
+
+        while (true) {
+            placeRoad(x0, y0);
+            if (x0 == x1 && y0 == y1) {
+                break;
+            }
+            int twiceError = 2 * error;
+            if (twiceError >= dy) {
+                error += dy;
+                x0 += sx;
+            }
+            if (twiceError <= dx) {
+                error += dx;
+                y0 += sy;
+            }
+        }
     }
     
     private structureColors getStructureEnum(String structureName){
