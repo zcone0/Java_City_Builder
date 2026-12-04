@@ -53,9 +53,11 @@ jpackage --type app-image --name EquiCity --input target/package-input --main-ja
 The Windows output is `target/package-dist/EquiCity/EquiCity.exe`; the macOS
 output is `target/package-dist/EquiCity.app`. The `package-desktop` GitHub
 Actions workflow builds and uploads both app images on their native operating
-systems; it archives the macOS app as a `tar.gz` to preserve executable
-permissions. macOS builds are unsigned; distribution outside your own machine
-may require Apple Developer signing and notarization.
+systems for pull requests and pushes to `main`, and can also be started
+manually from the Actions tab. The Windows artifact contains `EquiCity.exe`;
+the macOS artifact is a `tar.gz` containing `EquiCity.app` to preserve
+executable permissions. macOS builds are unsigned; distribution outside your
+own machine may require Apple Developer signing and notarization.
 
 ## Launch with BlueJ
 
