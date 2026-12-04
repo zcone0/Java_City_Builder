@@ -22,6 +22,8 @@ public class MainGame extends Application {
     private MainScreen mainScreen;
     private StackPane gameContainer;
     private MainMenuScreen mainMenuScreen;
+    private boolean nerdOptionsEnabled;
+    private boolean use24HourTime;
     
     
     @Override
@@ -30,7 +32,18 @@ public class MainGame extends Application {
         gameContainer = new StackPane(mainScreen);
         MenuOverlay menuOverlay = new MenuOverlay(gameContainer);
         gameContainer.getChildren().add(menuOverlay);
-        menuOverlay.setHideAction(() -> mainScreen.setEffect(null));
+        menuOverlay.setHideAction(() -> {
+            mainScreen.setPauseMenuVisible(false);
+            mainScreen.setEffect(null);
+        });
+        menuOverlay.setNerdOptionsAction(enabled -> {
+            nerdOptionsEnabled = enabled;
+            mainScreen.setNerdOptionsEnabled(enabled);
+        });
+        menuOverlay.setTimeFormatAction(enabled -> {
+            use24HourTime = enabled;
+            mainScreen.set24HourTimeEnabled(enabled);
+        });
 
 
         // New SaveGame each time so it always sees the current mainScreen
@@ -46,6 +59,7 @@ public class MainGame extends Application {
         mainMenuScreen.setStartAction(() -> {
             mainMenuScreen.setVisible(false);
             gameContainer.setVisible(true);
+            mainScreen.startClock();
             mainScreen.requestFocus();
         });
 
@@ -65,6 +79,7 @@ public class MainGame extends Application {
 
         menuOverlay.setMainMenuAction(() -> {
             menuOverlay.hide();
+            mainScreen.stopClock();
             mainScreen.setEffect(null);
             gameContainer.setVisible(false);
             mainMenuScreen.setVisible(true);
@@ -102,6 +117,7 @@ public class MainGame extends Application {
                         menuOverlay.showPause();
                     }
                 } else {
+                    mainScreen.setPauseMenuVisible(true);
                     menuOverlay.showPause();
                     mainScreen.setEffect(new GaussianBlur(5));
                 }
@@ -113,10 +129,14 @@ public class MainGame extends Application {
     
     private void startGameFrom(SaveData data){
         MapGenerator gen = new MapGenerator(data.seed(), data.chunksWide(), data.chunksHigh());
-        mainScreen = new MainScreen(gen, data.grid());
+        mainScreen = new MainScreen(gen, data.grid(), data.money(), data.elapsedGameMinutes(),
+                data.zoneStartMinutes());
+        mainScreen.setNerdOptionsEnabled(nerdOptionsEnabled);
+        mainScreen.set24HourTimeEnabled(use24HourTime);
         gameContainer.getChildren().set(0, mainScreen);
         mainMenuScreen.setVisible(false);
         gameContainer.setVisible(true);
+        mainScreen.startClock();
         mainScreen.requestFocus();
     }
 
