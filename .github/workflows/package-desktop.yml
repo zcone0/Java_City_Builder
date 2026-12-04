@@ -1,0 +1,49 @@
+name: Package desktop applications
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: EquiCity-Windows
+            artifact_path: target/package-dist/EquiCity
+          - os: macos-latest
+            artifact: EquiCity-macOS
+            artifact_path: target/EquiCity-macOS.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build application and stage runtime dependencies
+        run: mvn --batch-mode clean package org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies '-DincludeScope=runtime' '-DoutputDirectory=target/package-input'
+      - name: Add application JAR to package input
+        run: Copy-Item 'target/EquiCity.jar' 'target/package-input/EquiCity.jar'
+        if: runner.os == 'Windows'
+      - name: Add application JAR to package input
+        run: cp target/EquiCity.jar target/package-input/EquiCity.jar
+        if: runner.os == 'macOS'
+      - name: Prepare package output directory
+        run: New-Item -ItemType Directory -Force -Path 'target/package-dist'
+        if: runner.os == 'Windows'
+      - name: Prepare package output directory
+        run: mkdir -p target/package-dist
+        if: runner.os == 'macOS'
+      - name: Create native application image
+        run: jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
+      - name: Archive macOS application image
+        run: tar -czf target/EquiCity-macOS.tar.gz -C target/package-dist EquiCity.app
+        if: runner.os == 'macOS'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact_path }}
+          if-no-files-found: error
