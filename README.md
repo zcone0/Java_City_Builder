@@ -40,14 +40,14 @@ On Windows, run these commands in PowerShell:
 ```powershell
 mvn --batch-mode clean package org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies '-DincludeScope=runtime' '-DoutputDirectory=target/package-input'
 Copy-Item 'target/EquiCity.jar' 'target/package-input/EquiCity.jar'
-jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
+jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --module-path target/package-input --add-modules javafx.controls --java-options '--add-modules=javafx.controls' --dest target/package-dist
 ```
 
 On macOS, run the same Maven command and then:
 
 ```shell
 cp target/EquiCity.jar target/package-input/EquiCity.jar
-jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
+jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --module-path target/package-input --add-modules javafx.controls --java-options '--add-modules=javafx.controls' --dest target/package-dist
 ```
 
 The Windows output is `target/package-dist/EquiCity/EquiCity.exe`; the macOS
