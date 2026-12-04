@@ -4,14 +4,16 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>edu.ncssm</groupId>
-    <artifactId>city-builder</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <groupId>zcone0</groupId>
+    <artifactId>equicity</artifactId>
+    <version>1.0.0</version>
+    <name>EquiCity</name>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
-        <javafx.version>21.0.5</javafx.version>
+        <javafx.version>21.0.6</javafx.version>
+        <junit.version>4.13.2</junit.version>
     </properties>
 
     <dependencies>
@@ -23,7 +25,7 @@
         <dependency>
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
-            <version>4.13.2</version>
+            <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -33,7 +35,7 @@
         <sourceDirectory>${project.basedir}</sourceDirectory>
         <resources>
             <resource>
-                <directory>${project.basedir}/resources</directory>
+                <directory>resources</directory>
             </resource>
         </resources>
         <plugins>
@@ -42,9 +44,27 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
+                    <release>${maven.compiler.release}</release>
                     <includes>
                         <include>domainpackage/**/*.java</include>
                     </includes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.2</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>domainpackage.MainGame</mainClass>
+                        </manifest>
+                    </archive>
                 </configuration>
             </plugin>
             <plugin>
