@@ -3,6 +3,7 @@ package domainpackage.view;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -11,6 +12,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.util.function.IntConsumer;
+import java.util.function.Consumer;
 
 public class MenuOverlay extends StackPane {
     private Runnable mainMenuAction;
@@ -18,6 +20,10 @@ public class MenuOverlay extends StackPane {
     private boolean pauseVisible;
     
     private IntConsumer saveAction;
+    private Consumer<Boolean> nerdOptionsAction;
+    private Consumer<Boolean> timeFormatAction;
+    private boolean nerdOptionsEnabled;
+    private boolean use24HourTime;
 
     public MenuOverlay(Pane background) {
         getStyleClass().add("menu-overlay");
@@ -36,6 +42,18 @@ public class MenuOverlay extends StackPane {
 
     public void setHideAction(Runnable action) {
         hideAction = action;
+    }
+
+    public void setNerdOptionsAction(Consumer<Boolean> action) {
+        nerdOptionsAction = action;
+    }
+
+    public void setTimeFormatAction(Consumer<Boolean> action) {
+        timeFormatAction = action;
+    }
+
+    public boolean isNerdOptionsEnabled() {
+        return nerdOptionsEnabled;
     }
 
     public boolean isShowing() {
@@ -66,6 +84,31 @@ public class MenuOverlay extends StackPane {
         pauseVisible = false;
         VBox panel = createPanel("Settings");
         panel.getStyleClass().add("settings-panel");
+        panel.setMinSize(340, 300);
+        panel.setPrefSize(340, 300);
+        panel.setMaxSize(340, 300);
+        CheckBox nerdOptions = new CheckBox("Nerd Options");
+        nerdOptions.getStyleClass().add("settings-checkbox");
+        nerdOptions.setSelected(nerdOptionsEnabled);
+        nerdOptions.selectedProperty().addListener((observable, oldValue, enabled) -> {
+            nerdOptionsEnabled = enabled;
+            if (nerdOptionsAction != null) {
+                nerdOptionsAction.accept(enabled);
+            }
+        });
+        CheckBox twentyFourHourTime = new CheckBox("Use 24-hour time");
+        twentyFourHourTime.getStyleClass().add("settings-checkbox");
+        twentyFourHourTime.setSelected(use24HourTime);
+        twentyFourHourTime.selectedProperty().addListener((observable, oldValue, enabled) -> {
+            use24HourTime = enabled;
+            if (timeFormatAction != null) {
+                timeFormatAction.accept(enabled);
+            }
+        });
+        panel.getChildren().addAll(
+                nerdOptions,
+                twentyFourHourTime,
+                createOverlayButton("Back", this::showPause));
         show(panel);
     }
 
@@ -137,6 +180,7 @@ public class MenuOverlay extends StackPane {
         getChildren().clear();
         Pane backdrop = new Pane();
         backdrop.getStyleClass().add("overlay-backdrop");
+        StackPane.setAlignment(panel, Pos.CENTER);
         getChildren().addAll(backdrop, panel);
         setVisible(true);
     }
