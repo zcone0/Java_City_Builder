@@ -1,5 +1,9 @@
 package domainpackage;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+
 import domainpackage.view.MainScreen;
 import domainpackage.view.MainMenuScreen;
 import domainpackage.view.MenuOverlay;
@@ -14,9 +18,8 @@ import javafx.scene.control.Alert;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.StackPane;
+import javafx.scene.text.Font;
 import javafx.stage.Stage;
-
-import java.net.URL;
 
 public class MainGame extends Application {
     private MainScreen mainScreen;
@@ -28,6 +31,7 @@ public class MainGame extends Application {
     
     @Override
     public void start(Stage primaryStage) {
+        loadApplicationFont();
         mainScreen = new MainScreen();
         gameContainer = new StackPane(mainScreen);
         MenuOverlay menuOverlay = new MenuOverlay(gameContainer);
@@ -127,6 +131,24 @@ public class MainGame extends Application {
         appRoot.requestFocus();
     }
     
+    private static void loadApplicationFont() {
+        URL fontResource = MainGame.class.getResource("/assets/fonts/PressStart2P-Regular.ttf");
+        if (fontResource == null) {
+            fontResource = MainGame.class.getResource("/resources/assets/fonts/PressStart2P-Regular.ttf");
+        }
+        if (fontResource == null) {
+            throw new IllegalStateException("Could not find assets/fonts/PressStart2P-Regular.ttf");
+        }
+
+        try (InputStream fontStream = fontResource.openStream()) {
+            if (Font.loadFont(fontStream, 14) == null) {
+                throw new IllegalStateException("Could not load Press Start 2P font");
+            }
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not load Press Start 2P font", ex);
+        }
+    }
+
     private void startGameFrom(SaveData data){
         MapGenerator gen = new MapGenerator(data.seed(), data.chunksWide(), data.chunksHigh());
         mainScreen = new MainScreen(gen, data.grid(), data.money(), data.elapsedGameMinutes(),
