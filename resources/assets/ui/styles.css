@@ -1,15 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
-
 .root {
-    -fx-font-family: "Press Start 2P", system-ui;
+    -fx-font-family: "Press Start 2P";
     -fx-font-size: 14px;
     -fx-text-fill: #263238;
-}
-
-.press-start-2p-regular {
-    -fx-font-family: "Press Start 2P", system-ui;
-    -fx-font-weight: 400;
-    -fx-font-style: normal;
 }
 
 .main-screen {
