@@ -5,7 +5,6 @@ Thumbs.db
 # Maven build output (compiled classes and JARs)
 target/
 /citybuilder/
-pom.xml
 .mvn/
 pom.xml.tag
 pom.xml.releaseBackup
