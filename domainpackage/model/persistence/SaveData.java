@@ -11,4 +11,17 @@ import domainpackage.controller.Point;
 /**
  * The save data for all
  */
-public record SaveData(long seed, int chunksWide, int chunksHigh, Map<Point, structureColors> grid) {}
+public record SaveData(long seed, int chunksWide, int chunksHigh,
+                       Map<Point, structureColors> grid, int money,
+                       long elapsedGameMinutes, Map<Point, Long> zoneStartMinutes) {
+    public SaveData(long seed, int chunksWide, int chunksHigh,
+                    Map<Point, structureColors> grid, int money,
+                    long elapsedGameMinutes) {
+        this(seed, chunksWide, chunksHigh, grid, money, elapsedGameMinutes, new HashMap<>());
+    }
+
+    public SaveData(long seed, int chunksWide, int chunksHigh,
+                    Map<Point, structureColors> grid, int money) {
+        this(seed, chunksWide, chunksHigh, grid, money, 0, new HashMap<>());
+    }
+}
