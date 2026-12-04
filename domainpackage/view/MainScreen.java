@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.*;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -12,20 +13,27 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.Group;
+import javafx.scene.transform.Scale;
 import javafx.scene.control.ComboBox;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.input.MouseButton;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.input.ZoomEvent;
 import javafx.scene.paint.Color;
 import domainpackage.model.engine.Biome;
 import domainpackage.model.engine.Chunk;
 import domainpackage.model.engine.MapGenerator;
 import domainpackage.model.engine.NoiseGenerator;
+import domainpackage.model.engine.ZoneSimulation;
 import domainpackage.model.structure.structureColors;
 
 import domainpackage.controller.GridController;
@@ -33,10 +41,18 @@ import domainpackage.controller.Point;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.BiConsumer;
+
+import javafx.application.Platform;
+import javafx.animation.AnimationTimer;
+import domainpackage.model.engine.GameClock;
 
 
 public class MainScreen extends BorderPane {
     private static final int TILE_SIZE = 16;
+    private static final double MAX_ZOOM = 3.0;
+    private static final long MINUTES_PER_DAY = 24 * 60;
+    public static final int STARTING_MONEY = 5000;
 
     private static final Map<Biome, Color> BIOME_COLORS = new EnumMap<>(Biome.class);
 
@@ -56,19 +72,50 @@ public class MainScreen extends BorderPane {
     private static final List<String> BUILD_OPTIONS = List.of(
             "Road", "Store", "Park", "Power Plant", "Water Tower", "School",
             "Hospital", "Police Station", "Fire Station", "Transit Stop",
-            "Library", "Stadium");
+            "Library", "Stadium", "Demolish");
 
     private final Label selectedOption = new Label("Nothing selected");
-    private final Label statusLabel = new Label("Icon  |  Icon  |  Icon");
+    private final Label selectedCostLabel = new Label("Cost: --");
+    private final Label selectedDescriptionLabel = new Label("Select an item to see what it does.");
+    private final Label selectedEffectLabel = new Label();
+    private final Label selectedCoverageLabel = new Label("Hover over a tile to inspect coverage.");
+    private final Label statusLabel = new Label("Select a structure to build");
+    private final Label moneyLabel = new Label();
+    private final Label populationLabel = new Label();
+    private final Label jobsLabel = new Label();
+    private final Label nerdInfoLabel = new Label();
+    private final Label timeLabel = new Label();
     private final VBox optionsSection = new VBox();
     private final ScrollPane gameScrollPane;
     private final Chunk[][] chunks;
+    private final GameClock gameClock;
+    private final AnimationTimer clockTimer;
+    private final Map<Point, Long> zoneStartMinutes;
+    private final ZoneSimulation zoneSimulation = new ZoneSimulation();
+    private Button slowerSpeedButton;
+    private Button pauseButton;
+    private Button fasterSpeedButton;
+    private long lastClockFrameNanos;
+    private long lastGrowthCheckMinute = -1;
+    private long lastDisplayedGameMinute = -1;
+    private boolean clockStarted;
+    private boolean userPaused;
+    private boolean pauseMenuVisible;
+    private boolean use24HourTime;
     
     private Canvas canvas;
     private Canvas interactionCanvas;
-    private boolean placingRoad;
-    private int lastRoadTileX;
-    private int lastRoadTileY;
+    private Group mapContent;
+    private Pane mapLayer;
+    private final Scale mapScale = new Scale(1, 1, 0, 0);
+    private final VBox householdPopup = new VBox(6);
+    private double zoomLevel = 1.0;
+    private int money = STARTING_MONEY;
+    private boolean nerdOptionsEnabled;
+    private boolean roadPreviewActive;
+    private boolean zonePreviewActive;
+    private int previewStartX;
+    private int previewStartY;
     
     private MapGenerator mapGen;
     
@@ -79,13 +126,62 @@ public class MainScreen extends BorderPane {
         this(new MapGenerator(), new HashMap<>());
     }
     public MainScreen(MapGenerator mapGen, Map<Point, structureColors> grid){
+        this(mapGen, grid, STARTING_MONEY);
+    }
+
+    public MainScreen(MapGenerator mapGen, Map<Point, structureColors> grid, int startingMoney) {
+        this(mapGen, grid, startingMoney, 0);
+    }
+
+    public MainScreen(MapGenerator mapGen, Map<Point, structureColors> grid,
+                      int startingMoney, long elapsedGameMinutes) {
+        this(mapGen, grid, startingMoney, elapsedGameMinutes, new HashMap<>());
+    }
+
+    public MainScreen(MapGenerator mapGen, Map<Point, structureColors> grid,
+                      int startingMoney, long elapsedGameMinutes,
+                      Map<Point, Long> zoneStartMinutes) {
         this.mapGen = mapGen;
+        gameClock = new GameClock(elapsedGameMinutes);
+        this.zoneStartMinutes = zoneStartMinutes == null
+                ? new HashMap<>() : new HashMap<>(zoneStartMinutes);
+        for (Map.Entry<Point, structureColors> tile : grid.entrySet()) {
+            if (tile.getValue().isZone() && !tile.getValue().isDevelopedZone()) {
+                this.zoneStartMinutes.putIfAbsent(tile.getKey(), elapsedGameMinutes);
+            }
+        }
+        clockTimer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                if (lastClockFrameNanos != 0) {
+                    long previousGameDay = gameClock.getElapsedGameMinutes() / MINUTES_PER_DAY;
+                    gameClock.advance((now - lastClockFrameNanos) / 1_000_000_000.0);
+                    long currentGameDay = gameClock.getElapsedGameMinutes() / MINUTES_PER_DAY;
+                    checkZoneGrowth(gameClock.getElapsedGameMinutes());
+                    for (long day = previousGameDay + 1; day <= currentGameDay; day++) {
+                        processSimulationDay(day * MINUTES_PER_DAY);
+                    }
+                } else {
+                    checkZoneGrowth(gameClock.getElapsedGameMinutes());
+                }
+                lastClockFrameNanos = now;
+                updateClockDisplay();
+            }
+        };
         chunks = mapGen.generateChunks();
         getStyleClass().add("main-screen");
         gridController = new GridController(grid);
+        money = Math.max(0, startingMoney);
         gameScrollPane = createPanableGrid();
         setCenter(gameScrollPane);
         setBottom(createBottomPanel());
+        updateMoneyLabel();
+        updateCityStatusLabels();
+        updateClockDisplay();
+        Platform.runLater(() -> {
+            gameScrollPane.setHvalue(0.5);
+            gameScrollPane.setVvalue(0.5);
+        });
         
         // draw hashmap grid from SaveData
         drawLoadedTiles(this.canvas.getGraphicsContext2D());
@@ -94,6 +190,112 @@ public class MainScreen extends BorderPane {
     public MapGenerator getMapGenerator(){return mapGen;}
     
     public GridController getGridController(){return gridController;}
+    public int getMoney() { return money; }
+    public long getElapsedGameMinutes() { return gameClock.getElapsedGameMinutes(); }
+    public Map<Point, Long> getZoneStartMinutes() { return new HashMap<>(zoneStartMinutes); }
+
+    private void processSimulationDay(long elapsedGameMinutes) {
+        money += zoneSimulation.calculateDailyIncome(gridController.getGrid());
+        updateMoneyLabel();
+        updateCityStatusLabels();
+    }
+
+    private void checkZoneGrowth(long elapsedGameMinutes) {
+        if (elapsedGameMinutes == lastGrowthCheckMinute) {
+            return;
+        }
+        lastGrowthCheckMinute = elapsedGameMinutes;
+        int developedCount = zoneSimulation.developMatureZones(
+                gridController.getGrid(), zoneStartMinutes, elapsedGameMinutes);
+        if (developedCount > 0) {
+            redrawMap();
+            updateCityStatusLabels();
+        }
+    }
+
+    private void redrawMap() {
+        GraphicsContext gc = canvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
+        drawChunkGrid(gc, chunks, canvas.getWidth(), canvas.getHeight());
+        drawLoadedTiles(gc);
+    }
+
+    public void startClock() {
+        if (clockStarted) {
+            return;
+        }
+        clockStarted = true;
+        lastClockFrameNanos = 0;
+        clockTimer.start();
+        updateClockPausedState();
+    }
+
+    public void stopClock() {
+        clockStarted = false;
+        pauseMenuVisible = false;
+        lastClockFrameNanos = 0;
+        clockTimer.stop();
+        updateClockPausedState();
+    }
+
+    public void setPauseMenuVisible(boolean visible) {
+        pauseMenuVisible = visible;
+        updateClockPausedState();
+    }
+
+    public void set24HourTimeEnabled(boolean enabled) {
+        use24HourTime = enabled;
+        lastDisplayedGameMinute = -1;
+        updateClockDisplay();
+    }
+
+    private void updateClockPausedState() {
+        gameClock.setPaused(!clockStarted || userPaused || pauseMenuVisible);
+        updatePauseButton();
+    }
+
+    private void updateClockDisplay() {
+        long elapsedGameMinutes = gameClock.getElapsedGameMinutes();
+        if (lastDisplayedGameMinute != elapsedGameMinutes) {
+            timeLabel.setText("| " + gameClock.getDisplayTime(use24HourTime));
+            lastDisplayedGameMinute = elapsedGameMinutes;
+        }
+    }
+
+    private void updateSpeedButtons() {
+        updateSpeedButton(slowerSpeedButton, 0.5);
+        updateSpeedButton(fasterSpeedButton, 2.0);
+    }
+
+    private void updateSpeedButton(Button button, double speed) {
+        if (button == null) {
+            return;
+        }
+        button.getStyleClass().remove("selected");
+        if (gameClock.getSpeed() == speed) {
+            button.getStyleClass().add("selected");
+        }
+    }
+
+    private void updatePauseButton() {
+        if (pauseButton == null) {
+            return;
+        }
+        boolean paused = gameClock.isPaused();
+        pauseButton.setText(paused ? "▶" : "||");
+        pauseButton.setAccessibleText(paused ? "Resume simulation" : "Pause simulation");
+    }
+
+    private void updateMoneyLabel() {
+        moneyLabel.setText(String.format("Money: $%,d", money));
+    }
+
+    private void updateCityStatusLabels() {
+        populationLabel.setText("| Pop "
+                + zoneSimulation.calculatePopulation(gridController.getGrid()));
+        jobsLabel.setText("| Jobs available "
+                + zoneSimulation.calculateAvailableJobs(gridController.getGrid()));
+    }
     
     private ScrollPane createPanableGrid(){
         ScrollPane grid = new ScrollPane();
@@ -102,32 +304,440 @@ public class MainScreen extends BorderPane {
         //grid.setPrefSize(300, 300);
         this.canvas = createCanvas();
         this.interactionCanvas = new Canvas(canvas.getWidth(), canvas.getHeight());
-        StackPane mapLayer = new StackPane(canvas, interactionCanvas);
+        mapContent = new Group(canvas, interactionCanvas, householdPopup);
+        mapContent.setManaged(false);
+        mapContent.getTransforms().add(mapScale);
+        householdPopup.getStyleClass().add("household-popup");
+        householdPopup.setPrefWidth(300);
+        householdPopup.setVisible(false);
+        householdPopup.setManaged(false);
+        householdPopup.setMouseTransparent(true);
+        mapLayer = new Pane(mapContent);
+        updateMapLayerSize();
         grid.setContent(mapLayer);
         addCanvasInteractionHandlers();
-        
-        grid.setFitToWidth(true);
-        grid.setFitToHeight(true);
+
+        grid.setFitToWidth(false);
+        grid.setFitToHeight(false);
+        grid.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        grid.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        grid.viewportBoundsProperty().addListener((observable, oldBounds, newBounds) ->
+                enforceMinimumZoom(grid));
+        grid.addEventFilter(ScrollEvent.SCROLL, event -> {
+            if (!event.isControlDown() || event.getDeltaY() == 0) {
+                return;
+            }
+            zoomAt(grid, event.getSceneX(), event.getSceneY(),
+                    Math.exp(event.getDeltaY() * 0.002));
+            event.consume();
+        });
+        grid.addEventFilter(ZoomEvent.ZOOM, event -> {
+            zoomAt(grid, event.getSceneX(), event.getSceneY(), event.getZoomFactor());
+            event.consume();
+        });
         
         grid.getStyleClass().add("scroll-pane");
         
         return grid;
     }
-    
+
+    private void updateMapLayerSize() {
+        double width = canvas.getWidth() * zoomLevel;
+        double height = canvas.getHeight() * zoomLevel;
+        mapLayer.setMinSize(width, height);
+        mapLayer.setPrefSize(width, height);
+        mapLayer.setMaxSize(width, height);
+    }
+
+    private double minimumZoom(ScrollPane scrollPane) {
+        double viewportWidth = scrollPane.getViewportBounds().getWidth();
+        double viewportHeight = scrollPane.getViewportBounds().getHeight();
+        if (viewportWidth <= 0 || viewportHeight <= 0) {
+            return 0.01;
+        }
+        return Math.max(viewportWidth / canvas.getWidth(), viewportHeight / canvas.getHeight());
+    }
+
+    private void enforceMinimumZoom(ScrollPane scrollPane) {
+        setZoom(Math.max(zoomLevel, minimumZoom(scrollPane)));
+    }
+
+    private void setZoom(double newZoom) {
+        if (newZoom == zoomLevel) {
+            return;
+        }
+        zoomLevel = newZoom;
+        mapScale.setX(zoomLevel);
+        mapScale.setY(zoomLevel);
+        updateMapLayerSize();
+    }
+
+    private void zoomAt(ScrollPane scrollPane, double sceneX, double sceneY, double factor) {
+        javafx.geometry.Bounds viewport = scrollPane.getViewportBounds();
+        Point2D pointer = scrollPane.sceneToLocal(sceneX, sceneY);
+        if (!viewport.contains(pointer)) {
+            pointer = new Point2D(viewport.getMinX() + viewport.getWidth() / 2,
+                    viewport.getMinY() + viewport.getHeight() / 2);
+        }
+        Point2D anchor = scrollPane.localToScene(pointer);
+        Point2D mapPoint = mapLayer.sceneToLocal(anchor.getX(), anchor.getY());
+        double mapX = mapPoint.getX() / zoomLevel;
+        double mapY = mapPoint.getY() / zoomLevel;
+        double pointerX = pointer.getX() - viewport.getMinX();
+        double pointerY = pointer.getY() - viewport.getMinY();
+        double minZoom = minimumZoom(scrollPane);
+        double newZoom = Math.max(minZoom,
+                Math.min(Math.max(MAX_ZOOM, minZoom), zoomLevel * factor));
+        if (newZoom == zoomLevel) {
+            return;
+        }
+
+        setZoom(newZoom);
+        scrollPane.applyCss();
+        scrollPane.layout();
+        scrollPane.setHvalue(scrollValue(mapX * zoomLevel - pointerX,
+                mapLayer.getWidth() - scrollPane.getViewportBounds().getWidth(),
+                scrollPane.getHmin(), scrollPane.getHmax()));
+        scrollPane.setVvalue(scrollValue(mapY * zoomLevel - pointerY,
+                mapLayer.getHeight() - scrollPane.getViewportBounds().getHeight(),
+                scrollPane.getVmin(), scrollPane.getVmax()));
+    }
+
+    private double scrollValue(double offset, double contentRange, double minimum, double maximum) {
+        if (contentRange <= 0) {
+            return minimum;
+        }
+        double proportion = Math.max(0, Math.min(1, offset / contentRange));
+        return minimum + proportion * (maximum - minimum);
+    }
+
     private void drawLoadedTiles(GraphicsContext gc){
         Map<Point, structureColors> grid = gridController.getGrid();
         for(Point i : grid.keySet()){
-            buildTile(i.getX(), i.getY(), grid.get(i),  gc, true);
+            drawStructureTile(i.getX(), i.getY(), grid.get(i), gc);
+        }
+    }
+
+    private void drawStructureTile(int tileX, int tileY, structureColors structure,
+                                   GraphicsContext gc) {
+        int structColor = structure.getHexColor();
+        Color color = Color.rgb((structColor >> 16) & 0xff,
+                (structColor >> 8) & 0xff, structColor & 0xff);
+        double pixelX = tileX * TILE_SIZE;
+        double pixelY = tileY * TILE_SIZE;
+        if (structure.isZone()) {
+            gc.setFill(color.deriveColor(0, 1, 1, 0.4));
+            gc.fillRect(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
+            if (structure.isDevelopedZone()) {
+                gc.setFill(color);
+                gc.fillRect(pixelX + TILE_SIZE / 4.0, pixelY + TILE_SIZE / 4.0,
+                        TILE_SIZE / 2.0, TILE_SIZE / 2.0);
+                drawBuildingDetails(gc, structure, color, pixelX, pixelY);
+            } else {
+                gc.setStroke(color.deriveColor(0, 0.8, 0.7, 0.8));
+                gc.setLineWidth(1);
+                gc.strokeLine(pixelX + 3, pixelY + 4, pixelX + 7, pixelY + 4);
+                gc.strokeLine(pixelX + 9, pixelY + 11, pixelX + 13, pixelY + 11);
+            }
+        } else {
+            gc.setFill(color);
+            gc.fillRect(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
+            drawBuildingDetails(gc, structure, color, pixelX, pixelY);
+        }
+    }
+
+    private void drawBuildingDetails(GraphicsContext gc, structureColors structure,
+                                    Color color, double x, double y) {
+        switch (structure) {
+            case ROAD -> { }
+            case PARK -> drawParkDetails(gc, x, y);
+            case HOUSE, TOWNHOUSE, APARTMENT,
+                    LOW_RESIDENTIAL_HOME, MEDIUM_RESIDENTIAL_HOME, HIGH_RESIDENTIAL_HOME ->
+                    drawResidentialDetails(gc, structure, color, x, y);
+            case INDUSTRIAL, INDUSTRIAL_BUSINESS -> drawFactoryDetails(gc, color, x, y);
+            case STORE, COMMERCIAL, COMMERCIAL_BUSINESS -> drawShopDetails(gc, color, x, y);
+            case POWERPLANT -> drawPowerPlantDetails(gc, color, x, y);
+            case WATERTOWER -> drawWaterTowerDetails(gc, x, y);
+            default -> drawCivicBuildingDetails(gc, structure, color, x, y);
+        }
+    }
+
+    private void drawResidentialDetails(GraphicsContext gc, structureColors structure,
+                                        Color color, double x, double y) {
+        boolean apartment = structure == structureColors.APARTMENT
+                || structure == structureColors.HIGH_RESIDENTIAL_HOME;
+        Color shadow = Color.rgb(48, 56, 61);
+        Color window = Color.rgb(237, 232, 184);
+        if (apartment) {
+            gc.setFill(shadow);
+            gc.fillRect(x + 3, y + 1, 10, 14);
+            gc.setFill(color.deriveColor(0, 1, 1.25, 1));
+            gc.fillRect(x + 4, y + 2, 8, 12);
+            for (int row = 0; row < 3; row++) {
+                gc.setFill(window);
+                gc.fillRect(x + 5, y + 3 + row * 3, 2, 2);
+                gc.fillRect(x + 9, y + 3 + row * 3, 2, 2);
+            }
+            gc.setFill(shadow);
+            gc.fillRect(x + 7, y + 11, 2, 4);
+        } else {
+            gc.setFill(shadow);
+            gc.fillRect(x + 3, y + 6, 10, 8);
+            gc.setFill(color.deriveColor(0, 0.9, 1.2, 1));
+            gc.fillPolygon(new double[]{x + 2, x + 8, x + 14},
+                    new double[]{y + 7, y + 2, y + 7}, 3);
+            gc.fillRect(x + 4, y + 7, 8, 6);
+            gc.setFill(window);
+            gc.fillRect(x + 5, y + 8, 2, 2);
+            gc.fillRect(x + 9, y + 8, 2, 2);
+            gc.setFill(shadow);
+            gc.fillRect(x + 7, y + 10, 2, 4);
+        }
+    }
+
+    private void drawFactoryDetails(GraphicsContext gc, Color color, double x, double y) {
+        gc.setFill(Color.rgb(48, 53, 56));
+        gc.fillRect(x + 2, y + 7, 12, 8);
+        gc.setFill(color.deriveColor(0, 0.85, 0.8, 1));
+        gc.fillRect(x + 3, y + 8, 10, 6);
+        gc.fillRect(x + 4, y + 3, 3, 5);
+        gc.setFill(Color.rgb(210, 218, 210));
+        gc.fillRect(x + 4, y + 5, 2, 2);
+        gc.setFill(Color.rgb(226, 218, 173));
+        gc.fillRect(x + 8, y + 10, 2, 2);
+        gc.fillRect(x + 11, y + 10, 1, 2);
+    }
+
+    private void drawShopDetails(GraphicsContext gc, Color color, double x, double y) {
+        gc.setFill(Color.rgb(52, 54, 59));
+        gc.fillRect(x + 3, y + 4, 10, 11);
+        gc.setFill(color.deriveColor(0, 0.8, 1.2, 1));
+        gc.fillRect(x + 4, y + 5, 8, 9);
+        gc.setFill(Color.rgb(248, 225, 133));
+        gc.fillRect(x + 3, y + 4, 10, 3);
+        gc.setFill(Color.rgb(194, 66, 54));
+        gc.fillRect(x + 3, y + 6, 3, 2);
+        gc.fillRect(x + 9, y + 6, 4, 2);
+        gc.setFill(Color.rgb(60, 67, 72));
+        gc.fillRect(x + 7, y + 9, 2, 5);
+    }
+
+    private void drawParkDetails(GraphicsContext gc, double x, double y) {
+        gc.setFill(Color.rgb(93, 66, 43));
+        gc.fillRect(x + 7, y + 8, 3, 6);
+        gc.setFill(Color.rgb(38, 111, 54));
+        gc.fillOval(x + 3, y + 2, 8, 8);
+        gc.fillOval(x + 7, y + 4, 7, 7);
+        gc.setFill(Color.rgb(179, 214, 116));
+        gc.fillRect(x + 5, y + 4, 2, 2);
+        gc.fillRect(x + 10, y + 6, 2, 2);
+    }
+
+    private void drawPowerPlantDetails(GraphicsContext gc, Color color, double x, double y) {
+        drawFactoryDetails(gc, color, x, y);
+        gc.setFill(Color.rgb(63, 72, 73));
+        gc.fillRect(x + 10, y + 2, 3, 7);
+        gc.setFill(Color.rgb(220, 236, 196, 0.75));
+        gc.fillOval(x + 9, y, 4, 3);
+    }
+
+    private void drawWaterTowerDetails(GraphicsContext gc, double x, double y) {
+        gc.setStroke(Color.rgb(49, 75, 84));
+        gc.setLineWidth(1.5);
+        gc.strokeLine(x + 5, y + 7, x + 4, y + 15);
+        gc.strokeLine(x + 11, y + 7, x + 12, y + 15);
+        gc.strokeLine(x + 4, y + 12, x + 12, y + 12);
+        gc.setFill(Color.rgb(67, 164, 183));
+        gc.fillRoundRect(x + 3, y + 2, 10, 6, 2, 2);
+        gc.setFill(Color.rgb(194, 239, 238));
+        gc.fillRect(x + 5, y + 3, 5, 1);
+    }
+
+    private void drawCivicBuildingDetails(GraphicsContext gc, structureColors structure,
+                                          Color color, double x, double y) {
+        gc.setFill(Color.rgb(52, 58, 64));
+        gc.fillRect(x + 2, y + 5, 12, 10);
+        gc.setFill(color.deriveColor(0, 0.9, 1.2, 1));
+        gc.fillRect(x + 3, y + 6, 10, 8);
+        gc.setFill(Color.rgb(238, 233, 184));
+        gc.fillRect(x + 4, y + 8, 2, 2);
+        gc.fillRect(x + 10, y + 8, 2, 2);
+        gc.setFill(Color.rgb(52, 58, 64));
+        gc.fillRect(x + 7, y + 10, 2, 5);
+        if (structure == structureColors.HOSPITAL
+                || structure == structureColors.FIRESTATION) {
+            gc.setFill(Color.rgb(255, 255, 255));
+            gc.fillRect(x + 7, y + 1, 2, 6);
+            gc.fillRect(x + 5, y + 3, 6, 2);
+            if (structure == structureColors.FIRESTATION) {
+                gc.setFill(Color.rgb(205, 48, 42));
+                gc.fillRect(x + 8, y + 3, 1, 2);
+            }
+        } else if (structure == structureColors.SCHOOL) {
+            gc.setFill(Color.rgb(246, 210, 91));
+            gc.fillPolygon(new double[]{x + 7, x + 9, x + 7},
+                    new double[]{y + 1, y + 2, y + 3}, 3);
         }
     }
     
-    private void buildTile(int tileX, int tileY, structureColors structEnum, GraphicsContext gc, boolean replace){
-        if(gridController.createTile(tileX, tileY, structEnum, replace)){
-            int structColor = structEnum.getHexColor();
-            
-            gc.setFill(Color.rgb((structColor >> 16) & 0xff, (structColor >> 8) & 0xff, structColor & 0xff));
-            gc.fillRect(tileX*TILE_SIZE, tileY*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    private boolean buildTile(int tileX, int tileY, structureColors structEnum,
+                              GraphicsContext gc, boolean replace) {
+        if (structEnum == structureColors.BLACK) {
+            statusLabel.setText("That building type is not available yet");
+            return false;
         }
+        Biome biome = biomeAt(tileX, tileY);
+        if (!replace && !biome.isBuildable()) {
+            statusLabel.setText("You cannot build on " + biome);
+            return false;
+        }
+        int cost = structEnum.getBuildCost(biome);
+        if (!replace && money < cost) {
+            statusLabel.setText(String.format("Not enough money for %s ($%,d)",
+                    selectedOption.getText(), cost));
+            return false;
+        }
+        if (gridController.createTile(tileX, tileY, structEnum, replace)) {
+            Point location = new Point(tileX, tileY);
+            drawStructureTile(tileX, tileY, structEnum, gc);
+            if (structEnum.isZone() && !structEnum.isDevelopedZone()) {
+                zoneStartMinutes.put(location, gameClock.getElapsedGameMinutes());
+            } else {
+                zoneStartMinutes.remove(location);
+            }
+            if (!replace) {
+                money -= cost;
+                updateMoneyLabel();
+                statusLabel.setText(String.format("%s built for $%,d",
+                        selectedOption.getText(), cost));
+            }
+            updateCityStatusLabels();
+            return true;
+        }
+        return false;
+    }
+
+    public void setNerdOptionsEnabled(boolean enabled) {
+        nerdOptionsEnabled = enabled;
+        nerdInfoLabel.setVisible(enabled);
+        nerdInfoLabel.setManaged(enabled);
+        if (enabled && nerdInfoLabel.getText().isEmpty()) {
+            nerdInfoLabel.setText("Tile: --, -- | Chunk: --, --");
+        } else if (!enabled) {
+            nerdInfoLabel.setText("");
+        }
+    }
+
+    private void updateNerdInfo(double x, double y) {
+        if (!nerdOptionsEnabled) {
+            return;
+        }
+        Point tile = tileAt(x, y);
+        int chunkX = tile.getX() / Chunk.SIZE;
+        int chunkY = tile.getY() / Chunk.SIZE;
+        nerdInfoLabel.setText(String.format("Tile: %d, %d | Chunk: %d, %d",
+                tile.getX(), tile.getY(), chunkX, chunkY));
+    }
+
+    private Biome biomeAt(int tileX, int tileY) {
+        return chunks[tileY / Chunk.SIZE][tileX / Chunk.SIZE]
+                .getBiome(tileX % Chunk.SIZE, tileY % Chunk.SIZE);
+    }
+
+    private void updateSelectedStructureInfo() {
+        String selection = selectedOption.getText();
+        if ("Demolish".equals(selection)) {
+            selectedDescriptionLabel.setText("Remove a structure from the map and recover 80% of its construction cost.");
+            selectedEffectLabel.setText("Effect: refunds 80% of adjusted construction cost.");
+            selectedCostLabel.setText("Refund: 80% of construction cost");
+            return;
+        }
+
+        structureColors structure = getStructureEnum(selection);
+        if (structure == structureColors.BLACK) {
+            selectedDescriptionLabel.setText("Select a building or zone to see what it does.");
+            selectedEffectLabel.setText("");
+            selectedCostLabel.setText("Cost: --");
+            return;
+        }
+        selectedDescriptionLabel.setText(structure.getDescription());
+        selectedEffectLabel.setText(structure.getServiceEffect());
+        selectedCostLabel.setText(String.format("Base cost per tile: $%,d", structure.getDefaultCost()));
+    }
+
+    private void updateCostForTile(int tileX, int tileY) {
+        updateCoverageInfoForTile(new Point(tileX, tileY));
+        String selection = selectedOption.getText();
+        Biome biome = biomeAt(tileX, tileY);
+        if ("Demolish".equals(selection)) {
+            structureColors placed = gridController.getGrid().get(new Point(tileX, tileY));
+            if (placed == null || placed == structureColors.BLACK) {
+                selectedCostLabel.setText("Select a built tile to demolish");
+            } else {
+                selectedCostLabel.setText(String.format("Refund on %s: $%,d",
+                        biome, placed.getDemolitionRefund(biome)));
+            }
+            return;
+        }
+
+        structureColors structure = getStructureEnum(selection);
+        if (structure == structureColors.BLACK) {
+            return;
+        }
+        if (!biome.isBuildable()) {
+            selectedCostLabel.setText("Cannot build on " + biome);
+            return;
+        }
+        selectedCostLabel.setText(String.format("Cost on %s: $%,d (base $%,d)",
+                biome, structure.getBuildCost(biome), structure.getDefaultCost()));
+    }
+
+    private void updateCoverageInfoForTile(Point location) {
+        Map<Point, structureColors> grid = gridController.getGrid();
+        structureColors structure = grid.get(location);
+        String productivity = structure == null || structure == structureColors.ROAD
+                || (structure.isZone() && !structure.isDevelopedZone())
+                ? "" : " Productivity: "
+                + (zoneSimulation.isProductive(grid, location) ? "active." : "needs power and water.");
+        selectedCoverageLabel.setText(String.format(
+                "Tile (%d, %d) | Power: %s; Water: %s.%s\nHappiness: %d%%; Health: %d%%; "
+                        + "Fire safety: %d%%; Safety: %d%%.",
+                location.getX(), location.getY(),
+                zoneSimulation.hasPowerCoverage(grid, location) ? "covered" : "not covered",
+                zoneSimulation.hasWaterCoverage(grid, location) ? "covered" : "not covered",
+                productivity,
+                zoneSimulation.calculateHappinessScore(grid, location),
+                zoneSimulation.calculateHealthScore(grid, location),
+                zoneSimulation.calculateFireSafetyScore(grid, location),
+                zoneSimulation.calculateSafetyScore(grid, location)));
+    }
+
+    private void demolishTile(int tileX, int tileY) {
+        structureColors removed = gridController.removeTile(tileX, tileY);
+        if (removed == null || removed == structureColors.BLACK) {
+            statusLabel.setText("There is no building to demolish here");
+            selectedCostLabel.setText("Select a built tile to demolish");
+            return;
+        }
+
+        int refund = removed.getDemolitionRefund(biomeAt(tileX, tileY));
+        zoneStartMinutes.remove(new Point(tileX, tileY));
+        money += refund;
+        updateMoneyLabel();
+        updateCityStatusLabels();
+        restoreBiomeTile(tileX, tileY);
+        statusLabel.setText(String.format("Structure demolished; refunded $%,d", refund));
+        selectedCostLabel.setText(String.format("Last refund: $%,d", refund));
+    }
+
+    private void restoreBiomeTile(int tileX, int tileY) {
+        double pixelX = tileX * TILE_SIZE;
+        double pixelY = tileY * TILE_SIZE;
+        GraphicsContext gc = canvas.getGraphicsContext2D();
+        drawBiomeTile(gc, biomeAt(tileX, tileY), pixelX, pixelY, tileX, tileY);
+        gc.setStroke(Color.rgb(30, 30, 30, 0.35));
+        gc.setLineWidth(0.5);
+        gc.strokeRect(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
     }
 
     private Canvas createCanvas() {
@@ -135,10 +745,7 @@ public class MainScreen extends BorderPane {
         int chunksHigh = chunks.length;
         int tilesWide = chunksWide * Chunk.SIZE;
         int tilesHigh = chunksHigh * Chunk.SIZE;
-        Canvas canvas = new Canvas(
-                tilesWide * TILE_SIZE,
-                tilesHigh * TILE_SIZE
-        );
+        Canvas canvas = new Canvas(tilesWide * TILE_SIZE, tilesHigh * TILE_SIZE);
         GraphicsContext gc = canvas.getGraphicsContext2D();
 
         drawChunkGrid(gc, chunks, canvas.getWidth(), canvas.getHeight());
@@ -147,66 +754,124 @@ public class MainScreen extends BorderPane {
     }
 
     private void addCanvasInteractionHandlers() {
-        interactionCanvas.setOnMouseMoved(event ->
-                drawHoverHighlight(event.getX(), event.getY()));
-        interactionCanvas.setOnMouseExited(event ->
-                interactionCanvas.getGraphicsContext2D().clearRect(
-                        0, 0, interactionCanvas.getWidth(), interactionCanvas.getHeight()));
-
-        interactionCanvas.setOnMousePressed(event -> {
-            if (event.isPrimaryButtonDown() && "Road".equals(selectedOption.getText())) {
-                placingRoad = true;
-                Point tile = tileAt(event.getX(), event.getY());
-                lastRoadTileX = tile.getX();
-                lastRoadTileY = tile.getY();
-                placeRoad(tile.getX(), tile.getY());
-                drawHoverHighlight(event.getX(), event.getY());
-                event.consume();
-            }
+        interactionCanvas.setOnMouseMoved(event -> {
+            drawPlacementPreview(event.getX(), event.getY());
+            updateNerdInfo(event.getX(), event.getY());
+            Point tile = tileAt(event.getX(), event.getY());
+            updateCostForTile(tile.getX(), tile.getY());
         });
-        interactionCanvas.setOnMouseDragged(event -> {
-            if (placingRoad && event.isPrimaryButtonDown()) {
-                Point tile = tileAt(event.getX(), event.getY());
-                drawRoadLine(lastRoadTileX, lastRoadTileY, tile.getX(), tile.getY());
-                lastRoadTileX = tile.getX();
-                lastRoadTileY = tile.getY();
-                drawHoverHighlight(event.getX(), event.getY());
-                event.consume();
-            }
-        });
-        interactionCanvas.setOnMouseReleased(event -> {
-            if (placingRoad) {
-                placingRoad = false;
-                event.consume();
-            }
+        interactionCanvas.setOnMouseExited(event -> {
+            interactionCanvas.getGraphicsContext2D().clearRect(
+                    0, 0, interactionCanvas.getWidth(), interactionCanvas.getHeight());
+            nerdInfoLabel.setText(nerdOptionsEnabled ? "Tile: --, -- | Chunk: --, --" : "");
+            updateSelectedStructureInfo();
+            selectedCoverageLabel.setText("Hover over a tile to inspect coverage.");
         });
         interactionCanvas.setOnMouseClicked(event -> {
-            if (event.getButton() != MouseButton.PRIMARY || "Road".equals(selectedOption.getText())) {
+            if (event.getButton() != MouseButton.PRIMARY) {
                 return;
             }
 
+            hideHouseholdPopup();
             Point tile = tileAt(event.getX(), event.getY());
             int tileX = tile.getX();
             int tileY = tile.getY();
-            int chunkX = tileX / Chunk.SIZE;
-            int chunkY = tileY / Chunk.SIZE;
-            int localX = tileX % Chunk.SIZE;
-            int localY = tileY % Chunk.SIZE;
-            Biome biome = chunks[chunkY][chunkX].getBiome(localX, localY);
-            Map<Point, structureColors> grid = gridController.getGrid();
-
-            statusLabel.setText(String.format("| Tile: %d, %d  |  %s  |  %s",
-                    tileX, tileY, biome, grid.get(tile)));
-            if (biome.isBuildable()) {
-                buildTile(tileX, tileY, getStructureEnum(selectedOption.getText()),
-                        canvas.getGraphicsContext2D(), false);
+            String selection = selectedOption.getText();
+            if ("Demolish".equals(selection)) {
+                demolishTile(tileX, tileY);
+                event.consume();
+                return;
+            }
+            structureColors placedStructure = gridController.getGrid().get(tile);
+            if (placedStructure != null && placedStructure.isResidentialHome()) {
+                showHouseholdPopup(tile, placedStructure);
+                event.consume();
+                return;
+            }
+            if (isIndustrialOrCommercialTile(placedStructure)) {
+                showBusinessPopup(tile, placedStructure);
+                event.consume();
+                return;
+            }
+            if (placedStructure == structureColors.POPOSTATION) {
+                selectedOption.setText("Police Station");
+                updateSelectedStructureInfo();
+                statusLabel.setText("Police Station selected");
+                drawPlacementPreview(event.getX(), event.getY());
+                event.consume();
+                return;
+            }
+            if ("Road".equals(selection)) {
+                handleRoadClick(tileX, tileY, event.getX(), event.getY());
+                event.consume();
+                return;
+            }
+            structureColors selectedStructure = getStructureEnum(selection);
+            if (selectedStructure.isZone()) {
+                handleZoneClick(tileX, tileY, selectedStructure, event.getX(), event.getY());
+                event.consume();
+                return;
+            }
+            cancelPlacementPreview();
+            boolean built = buildTile(tileX, tileY, selectedStructure,
+                    canvas.getGraphicsContext2D(), false);
+            if (built && getServiceRange(selectedStructure) > 0) {
+                drawServiceRangePreview(tileX, tileY, selectedStructure);
             }
         });
     }
 
+    private void handleRoadClick(int tileX, int tileY, double pointerX, double pointerY) {
+        if (!roadPreviewActive) {
+            roadPreviewActive = true;
+            zonePreviewActive = false;
+            previewStartX = tileX;
+            previewStartY = tileY;
+            statusLabel.setText("Select the end of the road line");
+        } else {
+            int roadsBuilt = drawRoadLine(previewStartX, previewStartY, tileX, tileY);
+            cancelPlacementPreview();
+            statusLabel.setText(String.format("Road line placed: %d tile(s)", roadsBuilt));
+        }
+        drawPlacementPreview(pointerX, pointerY);
+    }
+
+    private void handleZoneClick(int tileX, int tileY, structureColors zone,
+                                 double pointerX, double pointerY) {
+        if (!zonePreviewActive) {
+            zonePreviewActive = true;
+            roadPreviewActive = false;
+            previewStartX = tileX;
+            previewStartY = tileY;
+            statusLabel.setText("Select the opposite corner of the zone");
+        } else {
+            int minimumX = Math.min(previewStartX, tileX);
+            int maximumX = Math.max(previewStartX, tileX);
+            int minimumY = Math.min(previewStartY, tileY);
+            int maximumY = Math.max(previewStartY, tileY);
+            int totalTiles = (maximumX - minimumX + 1) * (maximumY - minimumY + 1);
+            int placedTiles = 0;
+            long scheduledStartMinute = gameClock.getElapsedGameMinutes();
+            GraphicsContext gc = canvas.getGraphicsContext2D();
+            for (int x = minimumX; x <= maximumX; x++) {
+                for (int y = minimumY; y <= maximumY; y++) {
+                    if (buildTile(x, y, zone, gc, false)) {
+                        zoneStartMinutes.put(new Point(x, y), scheduledStartMinute);
+                        scheduledStartMinute += ZoneSimulation.DEVELOPMENT_INTERVAL_MINUTES;
+                        placedTiles++;
+                    }
+                }
+            }
+            cancelPlacementPreview();
+            statusLabel.setText(String.format("Zone placed on %d of %d tile(s)",
+                    placedTiles, totalTiles));
+        }
+        drawPlacementPreview(pointerX, pointerY);
+    }
+
     private Point tileAt(double x, double y) {
-        int tilesWide = (int) (canvas.getWidth() / TILE_SIZE);
-        int tilesHigh = (int) (canvas.getHeight() / TILE_SIZE);
+        int tilesWide = chunks[0].length * Chunk.SIZE;
+        int tilesHigh = chunks.length * Chunk.SIZE;
         int tileX = Math.max(0, Math.min((int) (x / TILE_SIZE), tilesWide - 1));
         int tileY = Math.max(0, Math.min((int) (y / TILE_SIZE), tilesHigh - 1));
         return new Point(tileX, tileY);
@@ -224,16 +889,252 @@ public class MainScreen extends BorderPane {
                 TILE_SIZE - 2, TILE_SIZE - 2);
     }
 
-    private void placeRoad(int tileX, int tileY) {
-        int chunkX = tileX / Chunk.SIZE;
-        int chunkY = tileY / Chunk.SIZE;
-        Biome biome = chunks[chunkY][chunkX].getBiome(tileX % Chunk.SIZE, tileY % Chunk.SIZE);
-        if (biome.isBuildable()) {
-            buildTile(tileX, tileY, structureColors.ROAD, canvas.getGraphicsContext2D(), false);
+    private void drawServiceRangePreview(int tileX, int tileY, structureColors structure) {
+        GraphicsContext gc = interactionCanvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, interactionCanvas.getWidth(), interactionCanvas.getHeight());
+        int serviceRange = getServiceRange(structure);
+        double radius = serviceRange * TILE_SIZE;
+        double centerX = (tileX + 0.5) * TILE_SIZE;
+        double centerY = (tileY + 0.5) * TILE_SIZE;
+        Color rangeColor = getServiceRangeColor(structure);
+        gc.setFill(Color.color(rangeColor.getRed(), rangeColor.getGreen(),
+                rangeColor.getBlue(), 0.12));
+        gc.fillOval(centerX - radius, centerY - radius, radius * 2, radius * 2);
+        gc.setStroke(rangeColor.deriveColor(0, 1, 1, 0.85));
+        gc.setLineWidth(2);
+        gc.strokeOval(centerX - radius, centerY - radius, radius * 2, radius * 2);
+        gc.setFill(Color.rgb(255, 255, 255, 0.3));
+        gc.fillRect(tileX * TILE_SIZE, tileY * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        gc.setStroke(Color.rgb(255, 235, 80, 0.95));
+        gc.setLineWidth(2);
+        gc.strokeRect(tileX * TILE_SIZE + 1, tileY * TILE_SIZE + 1,
+                TILE_SIZE - 2, TILE_SIZE - 2);
+    }
+
+    private void drawPlacementPreview(double x, double y) {
+        Point tile = tileAt(x, y);
+        if (roadPreviewActive) {
+            drawRoadPreview(tile.getX(), tile.getY());
+        } else if (zonePreviewActive) {
+            drawZonePreview(tile.getX(), tile.getY(), getStructureEnum(selectedOption.getText()));
+        } else {
+            structureColors structure = getStructureEnum(selectedOption.getText());
+            if (getServiceRange(structure) > 0) {
+                drawServiceRangePreview(tile.getX(), tile.getY(), structure);
+            } else {
+                drawHoverHighlight(x, y);
+            }
         }
     }
 
-    private void drawRoadLine(int x0, int y0, int x1, int y1) {
+    private int getServiceRange(structureColors structure) {
+        return switch (structure) {
+            case POPOSTATION -> ZoneSimulation.POLICE_STATION_RANGE;
+            case PARK, HOSPITAL, FIRESTATION -> ZoneSimulation.COMMUNITY_SERVICE_RANGE;
+            case POWERPLANT -> ZoneSimulation.POWER_PLANT_RANGE;
+            case WATERTOWER -> ZoneSimulation.WATER_TOWER_RANGE;
+            case SCHOOL -> ZoneSimulation.SCHOOL_RANGE;
+            default -> 0;
+        };
+    }
+
+    private Color getServiceRangeColor(structureColors structure) {
+        return switch (structure) {
+            case POPOSTATION -> Color.rgb(45, 115, 230);
+            case PARK -> Color.rgb(45, 165, 80);
+            case HOSPITAL -> Color.rgb(220, 65, 75);
+            case FIRESTATION -> Color.rgb(240, 125, 45);
+            case POWERPLANT -> Color.rgb(235, 190, 45);
+            case WATERTOWER -> Color.rgb(45, 180, 195);
+            case SCHOOL -> Color.rgb(145, 90, 200);
+            default -> Color.rgb(45, 115, 230);
+        };
+    }
+
+    private void showHouseholdPopup(Point location, structureColors home) {
+        int population = home.getPopulation();
+        Map<Point, structureColors> grid = gridController.getGrid();
+        boolean productive = zoneSimulation.isProductive(grid, location);
+        int income = productive ? home.getDailyIncome() : 0;
+        int safety = zoneSimulation.calculateSafetyScore(grid, location);
+        int health = zoneSimulation.calculateHealthScore(grid, location);
+        int fireSafety = zoneSimulation.calculateFireSafetyScore(grid, location);
+        int safetyRequired = getHouseSafetyRequirement(home);
+        int healthRequired = getHouseHealthRequirement(home);
+        int fireRequired = getHouseFireRequirement(home);
+        int growthBonus = zoneSimulation.getGrowthSpeedBonusPercent(grid, location);
+        String householdType = switch (home) {
+            case TOWNHOUSE, MEDIUM_RESIDENTIAL_HOME -> "Townhome household";
+            case APARTMENT, HIGH_RESIDENTIAL_HOME -> "Apartment household";
+            default -> "Household";
+        };
+
+        householdPopup.getChildren().setAll(
+                new Label(householdType),
+                new Label("Residents: " + population),
+                new Label(String.format("Income: $%,d per in-game day", income)),
+                new Label("Productivity: " + (productive ? "active" : "needs power and water")),
+                new Label(String.format("Happiness: %d%%; growth speed +%d%% (not required)",
+                        zoneSimulation.calculateHappinessScore(grid, location), growthBonus)),
+                new Label(String.format("Health: %d%%; %s", health,
+                        requirementStatus(health, healthRequired))),
+                new Label(String.format("Fire safety: %d%%; %s", fireSafety,
+                        requirementStatus(fireSafety, fireRequired))),
+                new Label(String.format("Safety: %d%%; %s", safety,
+                        requirementStatus(safety, safetyRequired))),
+                new Label("Citywide jobs available: "
+                        + zoneSimulation.calculateAvailableJobs(grid)));
+        showDetailsPopup(location, "Household details shown");
+    }
+
+    private void showBusinessPopup(Point location, structureColors business) {
+        Map<Point, structureColors> grid = gridController.getGrid();
+        boolean industrial = business == structureColors.INDUSTRIAL
+                || business == structureColors.INDUSTRIAL_ZONE
+                || business == structureColors.INDUSTRIAL_BUSINESS;
+        boolean developed = business.isDevelopedZone()
+                || business == structureColors.INDUSTRIAL
+                || business == structureColors.COMMERCIAL;
+        boolean productive = developed && zoneSimulation.isProductive(grid, location);
+        double income = zoneSimulation.calculateDailyIncomeAt(grid, location);
+        int jobs = industrial && productive
+                ? ZoneSimulation.JOBS_PER_INDUSTRIAL_BUSINESS : 0;
+        String businessType = industrial ? "Industrial" : "Commercial";
+        String status = !developed ? "Zoned; waiting for development."
+                : productive ? "Productive" : "Inactive: needs power and water.";
+
+        householdPopup.getChildren().setAll(
+                new Label(businessType + (developed ? " business" : " zone")),
+                new Label(business.getDescription()),
+                new Label(business.getServiceEffect()),
+                new Label("Status: " + status),
+                new Label(String.format("Income: $%.2f per in-game day", income)),
+                new Label("Available jobs: " + jobs));
+        showDetailsPopup(location, businessType + " details shown");
+    }
+
+    private boolean isIndustrialOrCommercialTile(structureColors structure) {
+        return structure == structureColors.INDUSTRIAL
+                || structure == structureColors.INDUSTRIAL_ZONE
+                || structure == structureColors.INDUSTRIAL_BUSINESS
+                || structure == structureColors.COMMERCIAL
+                || structure == structureColors.COMMERCIAL_ZONE
+                || structure == structureColors.COMMERCIAL_BUSINESS;
+    }
+
+    private void showDetailsPopup(Point location, String status) {
+        householdPopup.applyCss();
+        householdPopup.autosize();
+        double popupWidth = householdPopup.prefWidth(-1);
+        double popupHeight = householdPopup.prefHeight(popupWidth);
+        double x = location.getX() * TILE_SIZE + TILE_SIZE;
+        double y = location.getY() * TILE_SIZE - popupHeight / 2.0;
+        if (x + popupWidth > canvas.getWidth()) {
+            x = location.getX() * TILE_SIZE - popupWidth;
+        }
+        householdPopup.setLayoutX(Math.max(0, Math.min(x,
+                canvas.getWidth() - popupWidth)));
+        householdPopup.setLayoutY(Math.max(0, Math.min(y,
+                canvas.getHeight() - popupHeight)));
+        householdPopup.setVisible(true);
+        statusLabel.setText(status);
+    }
+
+    private int getHouseSafetyRequirement(structureColors home) {
+        return switch (home) {
+            case TOWNHOUSE, MEDIUM_RESIDENTIAL_HOME -> 40;
+            case APARTMENT, HIGH_RESIDENTIAL_HOME -> 70;
+            default -> 0;
+        };
+    }
+
+    private int getHouseHealthRequirement(structureColors home) {
+        return switch (home) {
+            case TOWNHOUSE, MEDIUM_RESIDENTIAL_HOME -> 20;
+            case APARTMENT, HIGH_RESIDENTIAL_HOME -> 35;
+            default -> 0;
+        };
+    }
+
+    private int getHouseFireRequirement(structureColors home) {
+        return switch (home) {
+            case TOWNHOUSE, MEDIUM_RESIDENTIAL_HOME -> 35;
+            case APARTMENT, HIGH_RESIDENTIAL_HOME -> 40;
+            default -> 0;
+        };
+    }
+
+    private String requirementStatus(int score, int required) {
+        if (required == 0) {
+            return "no minimum";
+        }
+        return score >= required ? String.format("requirement met (%d%% needed)", required)
+                : String.format("needs %d%%", required);
+    }
+
+    private void hideHouseholdPopup() {
+        householdPopup.setVisible(false);
+    }
+
+    private void drawZonePreview(int tileX, int tileY, structureColors zone) {
+        GraphicsContext gc = interactionCanvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, interactionCanvas.getWidth(), interactionCanvas.getHeight());
+        int minimumX = Math.min(previewStartX, tileX);
+        int maximumX = Math.max(previewStartX, tileX);
+        int minimumY = Math.min(previewStartY, tileY);
+        int maximumY = Math.max(previewStartY, tileY);
+        int color = zone.getHexColor();
+        gc.setFill(Color.rgb((color >> 16) & 0xff, (color >> 8) & 0xff,
+                color & 0xff, 0.4));
+        for (int x = minimumX; x <= maximumX; x++) {
+            for (int y = minimumY; y <= maximumY; y++) {
+                gc.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
+        }
+        gc.setStroke(Color.rgb(255, 235, 80, 0.95));
+        gc.setLineWidth(2);
+        gc.strokeRect(minimumX * TILE_SIZE + 1, minimumY * TILE_SIZE + 1,
+                (maximumX - minimumX + 1) * TILE_SIZE - 2,
+                (maximumY - minimumY + 1) * TILE_SIZE - 2);
+    }
+
+    private void drawRoadPreview(int tileX, int tileY) {
+        GraphicsContext gc = interactionCanvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, interactionCanvas.getWidth(), interactionCanvas.getHeight());
+        forEachLineTile(previewStartX, previewStartY, tileX, tileY, (x, y) -> {
+            gc.setFill(Color.rgb(220, 220, 220, 0.6));
+            gc.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            gc.setStroke(Color.rgb(255, 235, 80, 0.95));
+            gc.setLineWidth(1.5);
+            gc.strokeRect(x * TILE_SIZE + 1, y * TILE_SIZE + 1,
+                    TILE_SIZE - 2, TILE_SIZE - 2);
+        });
+    }
+
+    private void cancelPlacementPreview() {
+        roadPreviewActive = false;
+        zonePreviewActive = false;
+        interactionCanvas.getGraphicsContext2D().clearRect(
+                0, 0, interactionCanvas.getWidth(), interactionCanvas.getHeight());
+    }
+
+    private boolean placeRoad(int tileX, int tileY) {
+        return buildTile(tileX, tileY, structureColors.ROAD,
+                canvas.getGraphicsContext2D(), false);
+    }
+
+    private int drawRoadLine(int x0, int y0, int x1, int y1) {
+        int[] roadsBuilt = {0};
+        forEachLineTile(x0, y0, x1, y1, (x, y) -> {
+            if (placeRoad(x, y)) {
+                roadsBuilt[0]++;
+            }
+        });
+        return roadsBuilt[0];
+    }
+
+    private void forEachLineTile(int x0, int y0, int x1, int y1,
+                                 BiConsumer<Integer, Integer> action) {
         int dx = Math.abs(x1 - x0);
         int sx = x0 < x1 ? 1 : -1;
         int dy = -Math.abs(y1 - y0);
@@ -241,7 +1142,7 @@ public class MainScreen extends BorderPane {
         int error = dx + dy;
 
         while (true) {
-            placeRoad(x0, y0);
+            action.accept(x0, y0);
             if (x0 == x1 && y0 == y1) {
                 break;
             }
@@ -261,11 +1162,13 @@ public class MainScreen extends BorderPane {
         // TODO: fix and add on
         switch(structureName){
             case "Low Density Residential":
-                return structureColors.HOUSE;
+                return structureColors.LOW_RESIDENTIAL_ZONE;
+            case "Medium Density Townhomes":
             case "Medium Density Residential":
-                return structureColors.TOWNHOUSE;
+                return structureColors.MEDIUM_RESIDENTIAL_ZONE;
+            case "High Density Apartments":
             case "High Density Residential":
-                return structureColors.APARTMENT;
+                return structureColors.HIGH_RESIDENTIAL_ZONE;
             case "Park":
                 return structureColors.PARK;   
             case "Store":
@@ -290,6 +1193,14 @@ public class MainScreen extends BorderPane {
                 return structureColors.LIBRARY;
             case "Stadium":
                 return structureColors.STADIUM;
+            case "Demolish":
+                return structureColors.BLACK;
+            case "Light Industrial":
+            case "Heavy Industrial":
+                return structureColors.INDUSTRIAL_ZONE;
+            case "Local Commercial":
+            case "Retail Commercial":
+                return structureColors.COMMERCIAL_ZONE;
             default:
                 return structureColors.BLACK;
             /*
@@ -314,9 +1225,9 @@ public class MainScreen extends BorderPane {
                         double pixelX =
                                 (chunkX * Chunk.SIZE + localX) * TILE_SIZE;
                         Biome biome = chunk.getBiome(localX, localY);
-
-                        gc.setFill(BIOME_COLORS.get(biome));
-                        gc.fillRect(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
+                        int tileX = chunkX * Chunk.SIZE + localX;
+                        int tileY = chunkY * Chunk.SIZE + localY;
+                        drawBiomeTile(gc, biome, pixelX, pixelY, tileX, tileY);
                     }
                 }
             }
@@ -331,6 +1242,43 @@ public class MainScreen extends BorderPane {
         for (int tileY = 0; tileY <= canvasHeight / TILE_SIZE; tileY++) {
             double y = tileY * TILE_SIZE;
             gc.strokeLine(0, y, canvasWidth, y);
+        }
+    }
+
+    private void drawBiomeTile(GraphicsContext gc, Biome biome, double x, double y,
+                               int tileX, int tileY) {
+        gc.setFill(BIOME_COLORS.get(biome));
+        gc.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        long seed = tileX * 73856093L ^ tileY * 19349663L;
+        double detailX = x + 2 + Math.floorMod(seed, 10);
+        double detailY = y + 2 + Math.floorMod(seed >>> 7, 10);
+
+        switch (biome) {
+            case OCEAN -> {
+                gc.setStroke(Color.rgb(180, 226, 239, 0.6));
+                gc.setLineWidth(1);
+                gc.strokeLine(x + 2, detailY, x + 7, detailY);
+                gc.strokeLine(x + 9, detailY + 4, x + 14, detailY + 4);
+            }
+            case BEACH -> {
+                gc.setFill(Color.rgb(193, 157, 71, 0.65));
+                gc.fillOval(detailX, detailY, 2, 2);
+                gc.fillOval(x + 11 - Math.floorMod(seed >>> 5, 5),
+                        y + 3 + Math.floorMod(seed >>> 11, 8), 1.5, 1.5);
+            }
+            case PLAINS -> {
+                gc.setStroke(Color.rgb(39, 133, 76, 0.7));
+                gc.setLineWidth(1);
+                gc.strokeLine(detailX, detailY + 3, detailX + 1, detailY);
+                gc.strokeLine(detailX + 2, detailY + 3, detailX + 3, detailY + 1);
+            }
+            case FOREST -> {
+                gc.setFill(Color.rgb(53, 128, 69, 0.75));
+                gc.fillOval(detailX - 2, detailY - 1, 5, 4);
+                gc.fillOval(detailX + 4, detailY + 4, 4, 4);
+                gc.setFill(Color.rgb(108, 163, 83, 0.65));
+                gc.fillOval(detailX - 1, detailY, 2, 2);
+            }
         }
     }
 
@@ -349,11 +1297,11 @@ public class MainScreen extends BorderPane {
         zoneTab.setOnAction(event -> selectTab(zoneTab, createZoneOptions()));
         infoTab.setOnAction(event -> selectTab(infoTab, createTabInfo()));
 
-        VBox informationPanel = createInformationPanel();
+        ScrollPane informationPanel = createInformationPanel();
         HBox content = new HBox(optionsSection, informationPanel);
         content.getStyleClass().add("bottom-content");
         HBox.setHgrow(optionsSection, Priority.ALWAYS);
-        HBox.setHgrow(informationPanel, Priority.SOMETIMES);
+        HBox.setHgrow(informationPanel, Priority.ALWAYS);
 
         VBox bottomPanel = new VBox(content, createStatusBar());
         bottomPanel.getStyleClass().add("bottom-panel");
@@ -417,29 +1365,26 @@ public class MainScreen extends BorderPane {
         zoneOptions.getChildren().add(top);
         VBox container = new VBox();
         container.getChildren().add(createMenuButton("Low Density Residential"));
-        container.getChildren().add(createMenuButton("Medium Density Residential"));
-        container.getChildren().add(createMenuButton("High Density Residential"));
+        container.getChildren().add(createMenuButton("Medium Density Townhomes"));
+        container.getChildren().add(createMenuButton("High Density Apartments"));
         zoneOptions.getChildren().add(container);
         zoneType.setValue("Residential");
         zoneType.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 container.getChildren().clear();
             }
-            if (newVal == "Residential"){
+            if ("Residential".equals(newVal)){
                 container.getChildren().add(createMenuButton("Low Density Residential"));
-                container.getChildren().add(createMenuButton("Medium Density Residential"));
-                container.getChildren().add(createMenuButton("High Density Residential"));
-                zoneOptions.getChildren().add(container);
+                container.getChildren().add(createMenuButton("Medium Density Townhomes"));
+                container.getChildren().add(createMenuButton("High Density Apartments"));
             }
-            else if (newVal == "Industrial"){
+            else if ("Industrial".equals(newVal)){
                 container.getChildren().add(createMenuButton("Light Industrial"));
                 container.getChildren().add(createMenuButton("Heavy Industrial"));
-                zoneOptions.getChildren().add(container);
             }
-            else if (newVal == "Commercial"){
+            else if ("Commercial".equals(newVal)){
                 container.getChildren().add(createMenuButton("Local Commercial"));
                 container.getChildren().add(createMenuButton("Retail Commercial"));
-                zoneOptions.getChildren().add(container);
             }
         
         });
@@ -448,6 +1393,8 @@ public class MainScreen extends BorderPane {
         scrollPane.getStyleClass().add("options-scroll");
         scrollPane.setFitToWidth(true);
         scrollPane.setPannable(true);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         return wrapContent(scrollPane);
     }
 
@@ -471,6 +1418,8 @@ public class MainScreen extends BorderPane {
         optionsPanel.getStyleClass().add("options-scroll");
         optionsPanel.setFitToWidth(true);
         optionsPanel.setPannable(true);
+        optionsPanel.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        optionsPanel.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         return optionsPanel;
     }
 
@@ -491,44 +1440,93 @@ public class MainScreen extends BorderPane {
     }
 
     private Button createOptionButton(String text) {
-        Button button = new Button(text);
+        structureColors structure = getStructureEnum(text);
+        String buttonText = "Demolish".equals(text)
+                ? "Demolish\nRefund 80%"
+                : structure == structureColors.BLACK
+                ? text
+                : String.format("%s\n$%,d", text, structure.getDefaultCost());
+        Button button = new Button(buttonText);
         button.getStyleClass().add("option-button");
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setPrefHeight(44);
+        button.setPrefHeight(62);
         button.setOnAction(event -> {
+            cancelPlacementPreview();
             selectedOption.setText(text);
+            updateSelectedStructureInfo();
             statusLabel.setText(text + " selected");
         });
         return button;
     }
 
-    private VBox createInformationPanel() {
+    private ScrollPane createInformationPanel() {
         Label heading = new Label("Information");
         heading.getStyleClass().add("information-heading");
 
-        Label description = new Label(
-                "You have currently selected\nsomething and it can do something");
-        description.getStyleClass().add("information-description");
+        selectedDescriptionLabel.getStyleClass().add("information-description");
+        selectedDescriptionLabel.setWrapText(true);
+        selectedEffectLabel.getStyleClass().add("information-effect");
+        selectedEffectLabel.setWrapText(true);
+        selectedCoverageLabel.getStyleClass().add("information-coverage");
+        selectedCoverageLabel.setWrapText(true);
+        selectedOption.setWrapText(true);
+        selectedCostLabel.setWrapText(true);
 
-        Label upkeep = new Label("Upkeep $1000/mo +25 Safety");
-        upkeep.getStyleClass().add("information-upkeep");
-
-        VBox information = new VBox(heading, description, selectedOption, upkeep);
+        VBox information = new VBox(8,
+                heading, selectedDescriptionLabel, selectedEffectLabel,
+                selectedCoverageLabel, selectedOption, selectedCostLabel);
         information.getStyleClass().add("information-panel");
         information.setPadding(new Insets(14, 20, 14, 20));
-        return information;
+        information.setFillWidth(true);
+
+        ScrollPane informationScrollPane = new ScrollPane(information);
+        informationScrollPane.getStyleClass().add("information-scroll");
+        informationScrollPane.setFitToWidth(true);
+        informationScrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        informationScrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        informationScrollPane.setPannable(true);
+        informationScrollPane.setMinWidth(280);
+        informationScrollPane.setPrefWidth(360);
+        HBox.setHgrow(informationScrollPane, Priority.ALWAYS);
+        return informationScrollPane;
     }
 
     private HBox createStatusBar() {
-        Label population = new Label("|  Pop 100");
-        Label day = new Label("|  Day 00 00:00");
-        Label money = new Label("|  $0000");
-        
-
-        HBox statusBar = new HBox(statusLabel, population, day, money);
+        updateCityStatusLabels();
+        timeLabel.setText("| " + gameClock.getDisplayTime());
+        slowerSpeedButton = new Button("◀ 0.5×");
+        slowerSpeedButton.getStyleClass().add("clock-button");
+        slowerSpeedButton.setAccessibleText("Set simulation speed to half speed");
+        slowerSpeedButton.setOnAction(event -> {
+            gameClock.setSpeed(gameClock.getSpeed() == 0.5 ? 1.0 : 0.5);
+            updateSpeedButtons();
+        });
+        pauseButton = new Button("Ⅱ");
+        pauseButton.getStyleClass().add("clock-button");
+        pauseButton.setOnAction(event -> {
+            userPaused = !userPaused;
+            updateClockPausedState();
+        });
+        updatePauseButton();
+        fasterSpeedButton = new Button("2× ▶");
+        fasterSpeedButton.getStyleClass().add("clock-button");
+        fasterSpeedButton.setAccessibleText("Set simulation speed to double speed");
+        fasterSpeedButton.setOnAction(event -> {
+            gameClock.setSpeed(gameClock.getSpeed() == 2.0 ? 1.0 : 2.0);
+            updateSpeedButtons();
+        });
+        updateSpeedButtons();
+        nerdInfoLabel.setVisible(false);
+        nerdInfoLabel.setManaged(false);
+        nerdInfoLabel.getStyleClass().add("nerd-info");
+        Region spacer = new Region();
+        HBox statusBar = new HBox(statusLabel, populationLabel, jobsLabel,
+                timeLabel, slowerSpeedButton, pauseButton, fasterSpeedButton,
+                nerdInfoLabel, spacer, moneyLabel);
         statusBar.getStyleClass().add("status-bar");
         statusBar.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(statusLabel, Priority.ALWAYS);
+        statusBar.setSpacing(6);
+        HBox.setHgrow(spacer, Priority.ALWAYS);
         return statusBar;
     }
 }
