@@ -1,6 +1,8 @@
 package domainpackage.model.persistence;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 import domainpackage.MainGame;
@@ -36,7 +38,14 @@ public class SaveGame
     }
     
     public void saveAll(int slot){
-        FILENAME = "saveFile"+slot;
+        Path saveDirectory = SaveFiles.getSaveDirectory();
+        try {
+            Files.createDirectories(saveDirectory);
+        } catch (IOException ex) {
+            System.err.println("Failed to create save directory: " + ex.getMessage());
+            return;
+        }
+        FILENAME = saveDirectory.resolve("saveFile" + slot).toString();
         FILENAMETXT = FILENAME+".txt";
         // Overwrite file
         deleteFile();
@@ -51,6 +60,11 @@ public class SaveGame
         }else{
             System.out.println("Failed to save grid.");
         }
+        if(saveZoneStartMinutes(mainScreen.getZoneStartMinutes())){
+            System.out.println("Saved zone growth progress.");
+        }else{
+            System.out.println("Failed to save zone growth progress.");
+        }
     }
     
     public boolean saveScreen(){
@@ -63,6 +77,8 @@ public class SaveGame
         saveItem("seed", Long.toString(seed));
         saveItem("chunksWide", Integer.toString(chunksWide));
         saveItem("chunksHigh", Integer.toString(chunksHigh));
+        saveItem("money", Integer.toString(mainScreen.getMoney()));
+        saveItem("elapsedGameMinutes", Long.toString(mainScreen.getElapsedGameMinutes()));
         return true;
     }
     
@@ -76,6 +92,21 @@ public class SaveGame
         }  
         catch(IOException ex){
           System.err.println("Failed to open grid save file: " + ex.getMessage());
+          return false;
+        }
+        return true;
+    }
+
+    private boolean saveZoneStartMinutes(Map<Point, Long> zoneStartMinutes){
+        try (
+          OutputStream file = new FileOutputStream(FILENAME+"_zones.ser");
+          OutputStream buffer = new BufferedOutputStream(file);
+          ObjectOutput output = new ObjectOutputStream(buffer);
+        ){
+          output.writeObject(zoneStartMinutes);
+        }
+        catch(IOException ex){
+          System.err.println("Failed to save zone growth progress: " + ex.getMessage());
           return false;
         }
         return true;
