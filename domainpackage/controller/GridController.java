@@ -34,7 +34,8 @@ public class GridController
                 || grid.get(new Point(x - 1, y)) == structureColors.ROAD
                 || grid.get(new Point(x, y + 1)) == structureColors.ROAD
                 || grid.get(new Point(x, y - 1)) == structureColors.ROAD;
-        if (adjacentToRoad || structEnum == structureColors.ROAD) {
+        if (adjacentToRoad || structEnum == structureColors.ROAD
+                || (!replace && structEnum.isZone())) {
             if (tileOcc == null || replace) {
                 grid.put(new Point(x, y), structEnum);
                 return true;
@@ -47,5 +48,9 @@ public class GridController
          return false; //tile ineligible
         }
         // do other stuff?
+    }
+
+    public structureColors removeTile(int x, int y) {
+        return grid.remove(new Point(x, y));
     }
 }
