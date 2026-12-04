@@ -38,7 +38,7 @@ jobs:
         run: mkdir -p target/package-dist
         if: runner.os == 'macOS'
       - name: Create native application image
-        run: jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
+        run: jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --module-path target/package-input --add-modules javafx.controls --java-options '--add-modules=javafx.controls' --dest target/package-dist
       - name: Archive macOS application image
         run: tar -czf target/EquiCity-macOS.tar.gz -C target/package-dist EquiCity.app
         if: runner.os == 'macOS'
