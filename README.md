@@ -29,6 +29,34 @@ To compile and package the project without launching it:
 mvn clean package
 ```
 
+## Build desktop applications
+
+Desktop applications include a Java runtime and the JavaFX libraries for the
+build computer's operating system. Build each application on its target OS with
+a JDK 21 (which includes `jpackage`) and Maven 3.9 or newer.
+
+On Windows, run these commands in PowerShell:
+
+```powershell
+mvn --batch-mode clean package org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies '-DincludeScope=runtime' '-DoutputDirectory=target/package-input'
+Copy-Item 'target/EquiCity.jar' 'target/package-input/EquiCity.jar'
+jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
+```
+
+On macOS, run the same Maven command and then:
+
+```shell
+cp target/EquiCity.jar target/package-input/EquiCity.jar
+jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
+```
+
+The Windows output is `target/package-dist/EquiCity/EquiCity.exe`; the macOS
+output is `target/package-dist/EquiCity.app`. The `package-desktop` GitHub
+Actions workflow builds and uploads both app images on their native operating
+systems; it archives the macOS app as a `tar.gz` to preserve executable
+permissions. macOS builds are unsigned; distribution outside your own machine
+may require Apple Developer signing and notarization.
+
 ## Launch with BlueJ
 
 Open the project directory (the directory containing `package.bluej`) in
