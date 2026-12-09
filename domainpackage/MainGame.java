@@ -22,6 +22,7 @@ public class MainGame extends Application {
     private MainScreen mainScreen;
     private StackPane gameContainer;
     private MainMenuScreen mainMenuScreen;
+    private MenuOverlay menuOverlay;
     private boolean nerdOptionsEnabled;
     private boolean use24HourTime;
     
@@ -30,7 +31,7 @@ public class MainGame extends Application {
     public void start(Stage primaryStage) {
         mainScreen = new MainScreen();
         gameContainer = new StackPane(mainScreen);
-        MenuOverlay menuOverlay = new MenuOverlay(gameContainer);
+        menuOverlay = new MenuOverlay(gameContainer);
         gameContainer.getChildren().add(menuOverlay);
         menuOverlay.setHideAction(() -> {
             mainScreen.setPauseMenuVisible(false);
@@ -46,6 +47,10 @@ public class MainGame extends Application {
         });
 
 
+        LoadGame loadGame = new LoadGame();
+        menuOverlay.setSaveExistsAction(loadGame::hasSave);
+        menuOverlay.setLoadAction(slot -> loadSlot(loadGame, slot));
+
         // New SaveGame each time so it always sees the current mainScreen
         menuOverlay.setSaveAction(slot -> {
             System.out.println("Saving in slot " + slot);
@@ -53,6 +58,7 @@ public class MainGame extends Application {
         });
 
         mainMenuScreen = new MainMenuScreen();
+        mainMenuScreen.setSaveExistsAction(loadGame::hasSave);
         StackPane appRoot = new StackPane(mainMenuScreen, gameContainer);
         gameContainer.setVisible(false);
 
@@ -60,21 +66,13 @@ public class MainGame extends Application {
             mainMenuScreen.setVisible(false);
             gameContainer.setVisible(true);
             mainScreen.startClock();
+            mainScreen.startTutorial();
             mainScreen.requestFocus();
         });
 
-        LoadGame loadGame = new LoadGame();
         mainMenuScreen.setLoadAction(slot -> {
             System.out.println("Loading from slot " + slot);
-            loadGame.load(slot).ifPresentOrElse(
-                this::startGameFrom,
-                () -> {
-                    Alert alert = new Alert(Alert.AlertType.WARNING);
-                    alert.setTitle("Load Game");
-                    alert.setHeaderText("Unable to load Save Slot " + slot);
-                    alert.setContentText("The slot is empty or its save data could not be read.");
-                    alert.showAndWait();
-                });
+            loadSlot(loadGame, slot);
         });
 
         menuOverlay.setMainMenuAction(() -> {
@@ -116,6 +114,10 @@ public class MainGame extends Application {
                     } else {
                         menuOverlay.showPause();
                     }
+                } else if (mainScreen.cancelBuildingSelection()) {
+                    return;
+                } else if (mainScreen.dismissTutorial()) {
+                    return;
                 } else {
                     mainScreen.setPauseMenuVisible(true);
                     menuOverlay.showPause();
@@ -128,6 +130,12 @@ public class MainGame extends Application {
     }
     
     private void startGameFrom(SaveData data){
+        if (menuOverlay != null) {
+            menuOverlay.hide();
+        }
+        if (mainScreen != null) {
+            mainScreen.stopClock();
+        }
         MapGenerator gen = new MapGenerator(data.seed(), data.chunksWide(), data.chunksHigh());
         mainScreen = new MainScreen(gen, data.grid(), data.money(), data.elapsedGameMinutes(),
                 data.zoneStartMinutes());
@@ -138,6 +146,18 @@ public class MainGame extends Application {
         gameContainer.setVisible(true);
         mainScreen.startClock();
         mainScreen.requestFocus();
+    }
+
+    private void loadSlot(LoadGame loadGame, int slot) {
+        loadGame.load(slot).ifPresentOrElse(
+                this::startGameFrom,
+                () -> {
+                    Alert alert = new Alert(Alert.AlertType.WARNING);
+                    alert.setTitle("Load Game");
+                    alert.setHeaderText("Unable to load Save Slot " + slot);
+                    alert.setContentText("The slot is empty or its save data could not be read.");
+                    alert.showAndWait();
+                });
     }
 
     public static void main(String[] args) {

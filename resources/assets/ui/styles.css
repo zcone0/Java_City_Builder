@@ -172,6 +172,50 @@
     -fx-padding: 8px 0 0 0;
 }
 
+.tutorial-tab-button {
+    -fx-min-width: 82px;
+    -fx-padding: 8px 6px;
+}
+
+.tutorial-card {
+    -fx-padding: 18px;
+    -fx-spacing: 10px;
+    -fx-background-color: #f5fbff;
+    -fx-border-color: #1976a3;
+    -fx-border-width: 3px;
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 18, 0.25, 0, 5);
+}
+
+.tutorial-page {
+    -fx-text-fill: #1976a3;
+    -fx-font-size: 0.75em;
+}
+
+.tutorial-title {
+    -fx-text-fill: #263238;
+    -fx-font-size: 1em;
+    -fx-wrap-text: true;
+}
+
+.tutorial-description {
+    -fx-text-fill: #37474f;
+    -fx-font-size: 0.8em;
+    -fx-wrap-text: true;
+}
+
+.tutorial-action {
+    -fx-background-color: #dceaf2;
+    -fx-border-color: #78909c;
+    -fx-padding: 8px 10px;
+    -fx-cursor: hand;
+}
+
+.tutorial-action:hover {
+    -fx-background-color: #c5e1ee;
+}
+
 .status-bar {
     -fx-border-color: #78909c;
     -fx-border-width: 1px 0 0 0;
