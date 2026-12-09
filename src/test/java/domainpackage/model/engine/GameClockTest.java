@@ -6,11 +6,11 @@ import static org.junit.Assert.assertEquals;
 
 public class GameClockTest {
     @Test
-    public void oneRealMinuteAdvancesOneWeekdayAtNormalSpeed() {
+    public void twentyRealSecondsAdvanceOneWeekdayAtNormalSpeed() {
         GameClock clock = new GameClock();
         clock.setPaused(false);
 
-        clock.advance(60);
+        clock.advance(20);
 
         assertEquals("Tuesday 12:00 AM", clock.getDisplayTime());
     }
@@ -20,11 +20,11 @@ public class GameClockTest {
         GameClock clock = new GameClock();
         clock.setPaused(false);
         clock.setSpeed(0.5);
-        clock.advance(120);
+        clock.advance(40);
         assertEquals("Tuesday 12:00 AM", clock.getDisplayTime());
 
         clock.setSpeed(2.0);
-        clock.advance(30);
+        clock.advance(10);
         assertEquals("Wednesday 12:00 AM", clock.getDisplayTime());
     }
 
