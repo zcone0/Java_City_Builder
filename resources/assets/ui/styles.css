@@ -358,6 +358,14 @@
     -fx-padding: 0 8px;
 }
 
+.save-slot-card {
+    -fx-alignment: CENTER;
+    -fx-spacing: 8px;
+    -fx-background-color: rgba(234, 243, 247, 0.85);
+    -fx-border-color: #9eacb5;
+    -fx-padding: 10px 8px;
+}
+
 .save-slot-button {
     -fx-background-color: #eaf3f7;
     -fx-border-color: #9eacb5;
