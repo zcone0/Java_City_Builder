@@ -18,12 +18,17 @@ import java.util.function.IntConsumer;
 import javafx.scene.layout.Pane;
 
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntPredicate;
 
 public class MainMenuScreen extends StackPane {
     private final Button startButton = new Button("Start");
     private final Button loadButton = new Button("Load");
     
     private IntConsumer loadAction;
+    private IntPredicate saveExistsAction = slot -> false;
+    private final List<Button> saveSlotButtons = new ArrayList<>();
     
     private Node createTitleImage() {
         URL titleResource = MainMenuScreen.class.getResource("/assets/Menu_Title.png");
@@ -107,14 +112,16 @@ public class MainMenuScreen extends StackPane {
             slotLabel.getStyleClass().add("save-slot-label");
             HBox.setHgrow(slotLabel, Priority.ALWAYS);
 
-            Button saveButton = new Button("Load");
-            saveButton.getStyleClass().add("save-slot-button");
-            saveButton.setOnAction(event -> {
+            Button slotButton = new Button("Empty");
+            slotButton.getStyleClass().add("save-slot-button");
+            slotButton.setDisable(true);
+            slotButton.setOnAction(event -> {
                 if (loadAction != null) {
                     loadAction.accept(slotNumber);
                 }
             });
-            row.getChildren().addAll(slotLabel, saveButton);
+            saveSlotButtons.add(slotButton);
+            row.getChildren().addAll(slotLabel, slotButton);
             slots.getChildren().add(row);
         }
 
@@ -126,6 +133,7 @@ public class MainMenuScreen extends StackPane {
         panel.getChildren().addAll(back, slots);
 
         loadButton.setOnAction(event -> {
+            refreshSaveSlots();
             show(panel);
         });
 
@@ -145,6 +153,19 @@ public class MainMenuScreen extends StackPane {
     }
     public void setLoadAction(IntConsumer action){
         loadAction = action;
+    }
+
+    public void setSaveExistsAction(IntPredicate action) {
+        saveExistsAction = action;
+    }
+
+    private void refreshSaveSlots() {
+        for (int index = 0; index < saveSlotButtons.size(); index++) {
+            boolean hasSave = saveExistsAction.test(index + 1);
+            Button slotButton = saveSlotButtons.get(index);
+            slotButton.setText(hasSave ? "Load" : "Empty");
+            slotButton.setDisable(!hasSave);
+        }
     }
 
     private Node createBackground() {
