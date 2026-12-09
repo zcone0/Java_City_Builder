@@ -342,8 +342,10 @@
 }
 
 .save-slots {
-    -fx-pref-width: 300px;
-    -fx-max-width: 300px;
+    -fx-pref-width: 500px;
+    -fx-max-width: 800px;
+    -fx-pref-height: 500px;
+    -fx-max-height: 600px;
 }
 
 .save-slot-row {
