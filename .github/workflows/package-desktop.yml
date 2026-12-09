@@ -1,7 +1,13 @@
 name: Package desktop applications
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   package:
@@ -11,7 +17,7 @@ jobs:
         include:
           - os: windows-latest
             artifact: EquiCity-Windows
-            artifact_path: target/package-dist/EquiCity
+            artifact_path: target/EquiCity-Windows.zip
           - os: macos-latest
             artifact: EquiCity-macOS
             artifact_path: target/EquiCity-macOS.tar.gz
@@ -39,6 +45,9 @@ jobs:
         if: runner.os == 'macOS'
       - name: Create native application image
         run: jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
+      - name: Archive Windows application image
+        run: Compress-Archive -Path 'target/package-dist/EquiCity' -DestinationPath 'target/EquiCity-Windows.zip'
+        if: runner.os == 'Windows'
       - name: Archive macOS application image
         run: tar -czf target/EquiCity-macOS.tar.gz -C target/package-dist EquiCity.app
         if: runner.os == 'macOS'
@@ -47,3 +56,20 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact_path }}
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: EquiCity-*
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --generate-notes
