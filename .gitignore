@@ -26,6 +26,7 @@ buildNumber.properties
 *.ear
 *.log
 *.txt
+!USER_GUIDE.txt
 *.ser
 hs_err_pid*
 
