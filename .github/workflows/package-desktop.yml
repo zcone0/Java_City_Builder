@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing version tag to attach the built apps to (leave blank for build-only)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -45,11 +50,31 @@ jobs:
         if: runner.os == 'macOS'
       - name: Create native application image
         run: jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
-      - name: Archive Windows application image
-        run: Compress-Archive -Path 'target/package-dist/EquiCity' -DestinationPath 'target/EquiCity-Windows.zip'
+      - name: Archive and validate Windows application image
+        run: |
+          $executable = 'target/package-dist/EquiCity/EquiCity.exe'
+          if (!(Test-Path $executable -PathType Leaf)) {
+            throw "Windows executable was not created: $executable"
+          }
+          Compress-Archive -Path 'target/package-dist/EquiCity/*' -DestinationPath 'target/EquiCity-Windows.zip'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead('target/EquiCity-Windows.zip')
+          try {
+            if (!($archive.Entries | Where-Object FullName -EQ 'EquiCity.exe')) {
+              throw 'Windows ZIP does not contain EquiCity.exe at its root'
+            }
+          }
+          finally {
+            $archive.Dispose()
+          }
         if: runner.os == 'Windows'
-      - name: Archive macOS application image
-        run: tar -czf target/EquiCity-macOS.tar.gz -C target/package-dist EquiCity.app
+      - name: Archive and validate macOS application image
+        run: |
+          set -euo pipefail
+          executable='target/package-dist/EquiCity.app/Contents/MacOS/EquiCity'
+          test -x "$executable" || { echo "macOS executable missing or not executable: $executable" >&2; exit 1; }
+          tar -czf target/EquiCity-macOS.tar.gz -C target/package-dist EquiCity.app
+          tar -tzf target/EquiCity-macOS.tar.gz | grep -Fx 'EquiCity.app/Contents/MacOS/EquiCity'
         if: runner.os == 'macOS'
       - uses: actions/upload-artifact@v4
         with:
@@ -58,7 +83,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -69,7 +94,17 @@ jobs:
           pattern: EquiCity-*
           path: release-assets
           merge-multiple: true
-      - name: Publish GitHub release
+      - name: Validate release packages
+        run: |
+          test -s release-assets/EquiCity-Windows.zip
+          test -s release-assets/EquiCity-macOS.tar.gz
+      - name: Publish GitHub release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --generate-notes
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/EquiCity-Windows.zip release-assets/EquiCity-macOS.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/EquiCity-Windows.zip release-assets/EquiCity-macOS.tar.gz --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi
