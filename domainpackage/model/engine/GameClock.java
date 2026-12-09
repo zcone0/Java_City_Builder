@@ -5,7 +5,7 @@ public class GameClock {
             "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
     };
     private static final long MINUTES_PER_DAY = 24 * 60;
-    private static final double REAL_SECONDS_PER_GAME_DAY = 60.0;
+    private static final double REAL_SECONDS_PER_GAME_DAY = 20.0;
 
     private long elapsedGameMinutes;
     private double fractionalGameMinutes;

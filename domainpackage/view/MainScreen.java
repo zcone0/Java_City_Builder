@@ -7,6 +7,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
@@ -21,6 +22,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.Group;
+import javafx.scene.Node;
 import javafx.scene.transform.Scale;
 import javafx.scene.control.ComboBox;
 import javafx.collections.FXCollections;
@@ -29,6 +31,7 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.input.ZoomEvent;
 import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
 import domainpackage.model.engine.Biome;
 import domainpackage.model.engine.Chunk;
 import domainpackage.model.engine.MapGenerator;
@@ -86,6 +89,7 @@ public class MainScreen extends BorderPane {
     private final Label nerdInfoLabel = new Label();
     private final Label timeLabel = new Label();
     private final VBox optionsSection = new VBox();
+    private final Map<String, Button> buildOptionButtons = new HashMap<>();
     private final ScrollPane gameScrollPane;
     private final Chunk[][] chunks;
     private final GameClock gameClock;
@@ -101,9 +105,17 @@ public class MainScreen extends BorderPane {
     private boolean clockStarted;
     private boolean userPaused;
     private boolean pauseMenuVisible;
+    private boolean tutorialVisible;
     private boolean use24HourTime;
+    private Button buildTabButton;
+    private Button zoneTabButton;
+    private Button infoTabButton;
+    private ComboBox<String> zoneTypeSelector;
+    private ScrollPane informationPanel;
+    private TutorialOverlay tutorialOverlay;
     
     private Canvas canvas;
+    private Canvas selectedRangeCanvas;
     private Canvas interactionCanvas;
     private Group mapContent;
     private Pane mapLayer;
@@ -178,6 +190,19 @@ public class MainScreen extends BorderPane {
         updateMoneyLabel();
         updateCityStatusLabels();
         updateClockDisplay();
+        tutorialOverlay = new TutorialOverlay();
+        tutorialOverlay.setVisibilityAction(visible -> {
+            tutorialVisible = visible;
+            updateClockPausedState();
+        });
+        tutorialOverlay.setSteps(createTutorialSteps());
+        tutorialOverlay.setManaged(false);
+        getChildren().add(tutorialOverlay);
+        widthProperty().addListener((observable, oldWidth, newWidth) ->
+                resizeTutorialOverlay(newWidth.doubleValue(), getHeight()));
+        heightProperty().addListener((observable, oldHeight, newHeight) ->
+                resizeTutorialOverlay(getWidth(), newHeight.doubleValue()));
+        resizeTutorialOverlay(getWidth(), getHeight());
         Platform.runLater(() -> {
             gameScrollPane.setHvalue(0.5);
             gameScrollPane.setVvalue(0.5);
@@ -195,7 +220,7 @@ public class MainScreen extends BorderPane {
     public Map<Point, Long> getZoneStartMinutes() { return new HashMap<>(zoneStartMinutes); }
 
     private void processSimulationDay(long elapsedGameMinutes) {
-        money += zoneSimulation.calculateDailyIncome(gridController.getGrid());
+        money += zoneSimulation.calculateDailyNetIncome(gridController.getGrid());
         updateMoneyLabel();
         updateCityStatusLabels();
     }
@@ -233,6 +258,9 @@ public class MainScreen extends BorderPane {
     public void stopClock() {
         clockStarted = false;
         pauseMenuVisible = false;
+        if (tutorialOverlay.isShowing()) {
+            tutorialOverlay.dismiss();
+        }
         lastClockFrameNanos = 0;
         clockTimer.stop();
         updateClockPausedState();
@@ -243,6 +271,79 @@ public class MainScreen extends BorderPane {
         updateClockPausedState();
     }
 
+    public void startTutorial() {
+        tutorialOverlay.showTutorial();
+    }
+
+    public boolean dismissTutorial() {
+        if (!tutorialOverlay.isShowing()) {
+            return false;
+        }
+        tutorialOverlay.dismiss();
+        return true;
+    }
+
+    private void resizeTutorialOverlay(double width, double height) {
+        if (tutorialOverlay != null) {
+            tutorialOverlay.resizeRelocate(0, 0, width, height);
+        }
+    }
+
+    private List<TutorialOverlay.Step> createTutorialSteps() {
+        return List.of(
+                new TutorialOverlay.Step("Build your city",
+                        "Use Build for roads and services, or Zone for areas that grow into homes and businesses. "
+                                + "Choose an option, then click or drag on the map.",
+                        () -> buildTabButton, this::selectBuildTabForTutorial),
+                new TutorialOverlay.Step("Power plants",
+                        "A power plant supplies buildings within 25 tiles. Its highlighted circle previews the coverage area.",
+                        () -> buildOptionButtons.get("Power Plant"), this::selectBuildTabForTutorial),
+                new TutorialOverlay.Step("Water towers: essential too",
+                        "Water towers cover 16 tiles. Every developed home, business, and non-utility service needs BOTH power and water. "
+                                + "Without either one, it is inactive and produces no income, jobs, or service effects.",
+                        () -> buildOptionButtons.get("Water Tower"), this::selectBuildTabForTutorial),
+                new TutorialOverlay.Step("Zones need roads and time",
+                        "Choose Residential, Industrial, or Commercial here, then place zones beside a road. "
+                                + "They develop over time when their requirements are met; denser homes need stronger safety, health, and fire services. "
+                                + "You can also upgrade developed homes when services and jobs meet the next tier's requirements.",
+                        () -> zoneTypeSelector, this::selectZoneTabForTutorial),
+                new TutorialOverlay.Step("Check the information panel",
+                        "Selecting a tool shows its cost and effect. Click a developed home or business on the map to inspect its productivity and impact.",
+                        () -> informationPanel, null),
+                new TutorialOverlay.Step("Jobs affect housing growth",
+                        "Active industrial and commercial businesses each provide 10 jobs. Residential growth is limited so unemployment stays at or below 10; build businesses as your population grows.",
+                        () -> jobsLabel, null),
+                new TutorialOverlay.Step("Income and upkeep",
+                        "Powered and watered homes and businesses earn income each in-game day. Active services may cost daily upkeep; the money display shows your current budget.",
+                        () -> moneyLabel, null),
+                new TutorialOverlay.Step("Control the simulation",
+                        "Use pause and speed controls to manage time. Daily income, upkeep, and zone growth are settled as the simulation advances. You can reopen this tutorial any time.",
+                        () -> pauseButton, null));
+    }
+
+    private void selectBuildTabForTutorial() {
+        selectTab(buildTabButton, createBuildOptions());
+    }
+
+    private void selectZoneTabForTutorial() {
+        selectTab(zoneTabButton, createZoneOptions());
+    }
+
+    public boolean cancelBuildingSelection() {
+        if ("Nothing selected".equals(selectedOption.getText())) {
+            return false;
+        }
+
+        cancelPlacementPreview();
+        selectedOption.setText("Nothing selected");
+        selectedDescriptionLabel.setText("Select an item to see what it does.");
+        selectedEffectLabel.setText("");
+        selectedCostLabel.setText("Cost: --");
+        selectedCoverageLabel.setText("Hover over a tile to inspect coverage.");
+        statusLabel.setText("Building cancelled");
+        return true;
+    }
+
     public void set24HourTimeEnabled(boolean enabled) {
         use24HourTime = enabled;
         lastDisplayedGameMinute = -1;
@@ -250,7 +351,7 @@ public class MainScreen extends BorderPane {
     }
 
     private void updateClockPausedState() {
-        gameClock.setPaused(!clockStarted || userPaused || pauseMenuVisible);
+        gameClock.setPaused(!clockStarted || userPaused || pauseMenuVisible || tutorialVisible);
         updatePauseButton();
     }
 
@@ -293,8 +394,10 @@ public class MainScreen extends BorderPane {
     private void updateCityStatusLabels() {
         populationLabel.setText("| Pop "
                 + zoneSimulation.calculatePopulation(gridController.getGrid()));
-        jobsLabel.setText("| Jobs available "
-                + zoneSimulation.calculateAvailableJobs(gridController.getGrid()));
+        jobsLabel.setText("| Open jobs "
+                + zoneSimulation.calculateAvailableJobs(gridController.getGrid())
+                + " | Unemployed "
+                + zoneSimulation.calculateUnemployment(gridController.getGrid()));
     }
     
     private ScrollPane createPanableGrid(){
@@ -303,15 +406,17 @@ public class MainScreen extends BorderPane {
         grid.setPannable(true);
         //grid.setPrefSize(300, 300);
         this.canvas = createCanvas();
+        this.selectedRangeCanvas = new Canvas(canvas.getWidth(), canvas.getHeight());
         this.interactionCanvas = new Canvas(canvas.getWidth(), canvas.getHeight());
-        mapContent = new Group(canvas, interactionCanvas, householdPopup);
+        selectedRangeCanvas.setMouseTransparent(true);
+        mapContent = new Group(canvas, selectedRangeCanvas, interactionCanvas, householdPopup);
         mapContent.setManaged(false);
         mapContent.getTransforms().add(mapScale);
         householdPopup.getStyleClass().add("household-popup");
         householdPopup.setPrefWidth(300);
         householdPopup.setVisible(false);
         householdPopup.setManaged(false);
-        householdPopup.setMouseTransparent(true);
+        householdPopup.setMouseTransparent(false);
         mapLayer = new Pane(mapContent);
         updateMapLayerSize();
         grid.setContent(mapLayer);
@@ -583,7 +688,7 @@ public class MainScreen extends BorderPane {
     private boolean buildTile(int tileX, int tileY, structureColors structEnum,
                               GraphicsContext gc, boolean replace) {
         if (structEnum == structureColors.BLACK) {
-            statusLabel.setText("That building type is not available yet");
+            statusLabel.setText("N/A");
             return false;
         }
         Biome biome = biomeAt(tileX, tileY);
@@ -773,6 +878,7 @@ public class MainScreen extends BorderPane {
             }
 
             hideHouseholdPopup();
+            clearSelectedServiceRange();
             Point tile = tileAt(event.getX(), event.getY());
             int tileX = tile.getX();
             int tileY = tile.getY();
@@ -793,11 +899,9 @@ public class MainScreen extends BorderPane {
                 event.consume();
                 return;
             }
-            if (placedStructure == structureColors.POPOSTATION) {
-                selectedOption.setText("Police Station");
-                updateSelectedStructureInfo();
-                statusLabel.setText("Police Station selected");
-                drawPlacementPreview(event.getX(), event.getY());
+            if (placedStructure != null && getServiceRange(placedStructure) > 0) {
+                drawSelectedServiceRange(tile, placedStructure);
+                statusLabel.setText("Building radius shown");
                 event.consume();
                 return;
             }
@@ -911,6 +1015,29 @@ public class MainScreen extends BorderPane {
                 TILE_SIZE - 2, TILE_SIZE - 2);
     }
 
+    private void drawSelectedServiceRange(Point location, structureColors structure) {
+        GraphicsContext gc = selectedRangeCanvas.getGraphicsContext2D();
+        int serviceRange = getServiceRange(structure);
+        double radius = serviceRange * TILE_SIZE;
+        double centerX = (location.getX() + 0.5) * TILE_SIZE;
+        double centerY = (location.getY() + 0.5) * TILE_SIZE;
+        Color rangeColor = getServiceRangeColor(structure);
+        gc.setFill(Color.color(rangeColor.getRed(), rangeColor.getGreen(),
+                rangeColor.getBlue(), 0.12));
+        gc.fillOval(centerX - radius, centerY - radius, radius * 2, radius * 2);
+        gc.setStroke(rangeColor.deriveColor(0, 1, 1, 0.85));
+        gc.setLineWidth(2);
+        gc.strokeOval(centerX - radius, centerY - radius, radius * 2, radius * 2);
+        gc.setStroke(Color.rgb(255, 235, 80, 0.95));
+        gc.strokeRect(location.getX() * TILE_SIZE + 1, location.getY() * TILE_SIZE + 1,
+                TILE_SIZE - 2, TILE_SIZE - 2);
+    }
+
+    private void clearSelectedServiceRange() {
+        selectedRangeCanvas.getGraphicsContext2D().clearRect(
+                0, 0, selectedRangeCanvas.getWidth(), selectedRangeCanvas.getHeight());
+    }
+
     private void drawPlacementPreview(double x, double y) {
         Point tile = tileAt(x, y);
         if (roadPreviewActive) {
@@ -934,6 +1061,7 @@ public class MainScreen extends BorderPane {
             case POWERPLANT -> ZoneSimulation.POWER_PLANT_RANGE;
             case WATERTOWER -> ZoneSimulation.WATER_TOWER_RANGE;
             case SCHOOL -> ZoneSimulation.SCHOOL_RANGE;
+            case STADIUM -> ZoneSimulation.STADIUM_RANGE;
             default -> 0;
         };
     }
@@ -947,6 +1075,7 @@ public class MainScreen extends BorderPane {
             case POWERPLANT -> Color.rgb(235, 190, 45);
             case WATERTOWER -> Color.rgb(45, 180, 195);
             case SCHOOL -> Color.rgb(145, 90, 200);
+            case STADIUM -> Color.rgb(30, 150, 145);
             default -> Color.rgb(45, 115, 230);
         };
     }
@@ -955,7 +1084,7 @@ public class MainScreen extends BorderPane {
         int population = home.getPopulation();
         Map<Point, structureColors> grid = gridController.getGrid();
         boolean productive = zoneSimulation.isProductive(grid, location);
-        int income = productive ? home.getDailyIncome() : 0;
+        int income = (int) Math.round(zoneSimulation.calculateDailyIncomeAt(grid, location));
         int safety = zoneSimulation.calculateSafetyScore(grid, location);
         int health = zoneSimulation.calculateHealthScore(grid, location);
         int fireSafety = zoneSimulation.calculateFireSafetyScore(grid, location);
@@ -969,7 +1098,7 @@ public class MainScreen extends BorderPane {
             default -> "Household";
         };
 
-        householdPopup.getChildren().setAll(
+        List<Node> details = new ArrayList<>(List.of(
                 new Label(householdType),
                 new Label("Residents: " + population),
                 new Label(String.format("Income: $%,d per in-game day", income)),
@@ -983,8 +1112,117 @@ public class MainScreen extends BorderPane {
                 new Label(String.format("Safety: %d%%; %s", safety,
                         requirementStatus(safety, safetyRequired))),
                 new Label("Citywide jobs available: "
-                        + zoneSimulation.calculateAvailableJobs(grid)));
+                        + zoneSimulation.calculateAvailableJobs(grid))));
+
+        structureColors upgradeTarget = zoneSimulation.getResidentialUpgradeTarget(home);
+        if (upgradeTarget == null) {
+            details.add(new Label("This home is already at maximum density."));
+        } else {
+            int upgradeCost = zoneSimulation.getResidentialUpgradeCost(home, biomeAt(
+                    location.getX(), location.getY()));
+            boolean requirementsMet = zoneSimulation.meetsResidentialUpgradeRequirements(
+                    grid, location);
+            Label upgradeRequirements = new Label(getUpgradeRequirementsText(
+                    grid, location, upgradeTarget));
+            upgradeRequirements.setWrapText(true);
+            Button upgradeButton = new Button(String.format("Upgrade to %s ($%,d)",
+                    getResidentialHomeName(upgradeTarget), upgradeCost));
+            upgradeButton.getStyleClass().add("option-button");
+            upgradeButton.setMaxWidth(Double.MAX_VALUE);
+            upgradeButton.setDisable(!requirementsMet || money < upgradeCost);
+            upgradeButton.setOnAction(event -> {
+                event.consume();
+                upgradeResidentialHome(location, home);
+            });
+            details.add(upgradeRequirements);
+            if (money < upgradeCost) {
+                details.add(new Label(String.format("You need $%,d more to upgrade.",
+                        upgradeCost - money)));
+            }
+            details.add(upgradeButton);
+        }
+
+        householdPopup.getChildren().setAll(details);
         showDetailsPopup(location, "Household details shown");
+    }
+
+    private String getUpgradeRequirementsText(Map<Point, structureColors> grid, Point location,
+                                              structureColors target) {
+        List<String> unmetRequirements = new ArrayList<>();
+        if (!zoneSimulation.hasPowerCoverage(grid, location)) {
+            unmetRequirements.add("power coverage");
+        }
+        if (!zoneSimulation.hasWaterCoverage(grid, location)) {
+            unmetRequirements.add("water coverage");
+        }
+
+        int safety = zoneSimulation.calculateSafetyScore(grid, location);
+        int health = zoneSimulation.calculateHealthScore(grid, location);
+        int fireSafety = zoneSimulation.calculateFireSafetyScore(grid, location);
+        int requiredSafety = getHouseSafetyRequirement(target);
+        int requiredHealth = getHouseHealthRequirement(target);
+        int requiredFireSafety = getHouseFireRequirement(target);
+        if (safety < requiredSafety) {
+            unmetRequirements.add(String.format("safety %d%%/%d%%", safety, requiredSafety));
+        }
+        if (health < requiredHealth) {
+            unmetRequirements.add(String.format("health %d%%/%d%%", health, requiredHealth));
+        }
+        if (fireSafety < requiredFireSafety) {
+            unmetRequirements.add(String.format("fire safety %d%%/%d%%",
+                    fireSafety, requiredFireSafety));
+        }
+
+        int projectedUnemployment = zoneSimulation.calculateProjectedUnemploymentAfterUpgrade(
+                grid, location);
+        if (projectedUnemployment > ZoneSimulation.MAX_UNEMPLOYED_RESIDENTS) {
+            unmetRequirements.add(String.format("projected unemployment %d/%d",
+                    projectedUnemployment, ZoneSimulation.MAX_UNEMPLOYED_RESIDENTS));
+        }
+        return unmetRequirements.isEmpty()
+                ? "Upgrade requirements met: power, water, safety, health, fire safety, and jobs."
+                : "Upgrade needs: " + String.join(", ", unmetRequirements) + ".";
+    }
+
+    private String getResidentialHomeName(structureColors home) {
+        return switch (home) {
+            case MEDIUM_RESIDENTIAL_HOME, TOWNHOUSE -> "Townhome";
+            case HIGH_RESIDENTIAL_HOME, APARTMENT -> "Apartment";
+            default -> "House";
+        };
+    }
+
+    private void upgradeResidentialHome(Point location, structureColors currentHome) {
+        Map<Point, structureColors> grid = gridController.getGrid();
+        structureColors upgradeTarget = zoneSimulation.getResidentialUpgradeTarget(currentHome);
+        if (grid.get(location) != currentHome || upgradeTarget == null) {
+            statusLabel.setText("This home can no longer be upgraded");
+            return;
+        }
+
+        int upgradeCost = zoneSimulation.getResidentialUpgradeCost(currentHome,
+                biomeAt(location.getX(), location.getY()));
+        if (!zoneSimulation.meetsResidentialUpgradeRequirements(grid, location)) {
+            statusLabel.setText("This home does not meet the upgrade requirements");
+            showHouseholdPopup(location, currentHome);
+            return;
+        }
+        if (money < upgradeCost) {
+            statusLabel.setText(String.format("Not enough money to upgrade ($%,d needed)",
+                    upgradeCost));
+            showHouseholdPopup(location, currentHome);
+            return;
+        }
+
+        money -= upgradeCost;
+        grid.put(location, upgradeTarget);
+        drawStructureTile(location.getX(), location.getY(), upgradeTarget,
+                canvas.getGraphicsContext2D());
+        updateMoneyLabel();
+        updateCityStatusLabels();
+        showHouseholdPopup(location, upgradeTarget);
+        statusLabel.setText(String.format("Home upgraded to %s for $%,d",
+                getResidentialHomeName(upgradeTarget), upgradeCost));
     }
 
     private void showBusinessPopup(Point location, structureColors business) {
@@ -997,8 +1235,7 @@ public class MainScreen extends BorderPane {
                 || business == structureColors.COMMERCIAL;
         boolean productive = developed && zoneSimulation.isProductive(grid, location);
         double income = zoneSimulation.calculateDailyIncomeAt(grid, location);
-        int jobs = industrial && productive
-                ? ZoneSimulation.JOBS_PER_INDUSTRIAL_BUSINESS : 0;
+        int jobs = productive ? ZoneSimulation.JOBS_PER_BUSINESS : 0;
         String businessType = industrial ? "Industrial" : "Commercial";
         String status = !developed ? "Zoned; waiting for development."
                 : productive ? "Productive" : "Inactive: needs power and water.";
@@ -1283,21 +1520,24 @@ public class MainScreen extends BorderPane {
     }
 
     private VBox createBottomPanel() {
-        Button buildTab = createTabButton("Build");
-        Button zoneTab = createTabButton("Zone");
-        Button infoTab = createTabButton("Info");
-        HBox tabs = new HBox(buildTab, zoneTab, infoTab);
+        buildTabButton = createTabButton("Build");
+        zoneTabButton = createTabButton("Zone");
+        infoTabButton = createTabButton("Info");
+        Button tutorialButton = new Button("Tutorial");
+        tutorialButton.getStyleClass().addAll("tab-button", "tutorial-tab-button");
+        tutorialButton.setOnAction(event -> startTutorial());
+        HBox tabs = new HBox(buildTabButton, zoneTabButton, infoTabButton, tutorialButton);
         tabs.getStyleClass().add("tabs");
 
         optionsSection.getChildren().addAll(tabs, createBuildOptions());
         optionsSection.getStyleClass().add("options-section");
         VBox.setVgrow(optionsSection.getChildren().get(1), Priority.ALWAYS);
 
-        buildTab.setOnAction(event -> selectTab(buildTab, createBuildOptions()));
-        zoneTab.setOnAction(event -> selectTab(zoneTab, createZoneOptions()));
-        infoTab.setOnAction(event -> selectTab(infoTab, createTabInfo()));
+        buildTabButton.setOnAction(event -> selectTab(buildTabButton, createBuildOptions()));
+        zoneTabButton.setOnAction(event -> selectTab(zoneTabButton, createZoneOptions()));
+        infoTabButton.setOnAction(event -> selectTab(infoTabButton, createTabInfo()));
 
-        ScrollPane informationPanel = createInformationPanel();
+        informationPanel = createInformationPanel();
         HBox content = new HBox(optionsSection, informationPanel);
         content.getStyleClass().add("bottom-content");
         HBox.setHgrow(optionsSection, Priority.ALWAYS);
@@ -1328,6 +1568,7 @@ public class MainScreen extends BorderPane {
     }
 
     private ScrollPane createBuildOptions() {
+        buildOptionButtons.clear();
         GridPane optionGrid = new GridPane();
         optionGrid.getStyleClass().add("option-grid");
         optionGrid.setHgap(0);
@@ -1341,7 +1582,9 @@ public class MainScreen extends BorderPane {
         }
 
         for (int index = 0; index < BUILD_OPTIONS.size(); index++) {
-            Button optionButton = createOptionButton(BUILD_OPTIONS.get(index));
+            String option = BUILD_OPTIONS.get(index);
+            Button optionButton = createOptionButton(option);
+            buildOptionButtons.put(option, optionButton);
             optionGrid.add(optionButton, index % 4, index / 4);
             GridPane.setHgrow(optionButton, Priority.ALWAYS);
         }
@@ -1355,7 +1598,8 @@ public class MainScreen extends BorderPane {
         ObservableList<String> items = FXCollections.observableArrayList(
             "Residential", "Industrial", "Commercial"
         );
-        ComboBox zoneType = new ComboBox(items);
+        ComboBox<String> zoneType = new ComboBox<>(items);
+        zoneTypeSelector = zoneType;
         GridPane top = new GridPane();
         Label zoneTypeLabel = createMenuHeading("Type:");
         top.add(zoneTypeLabel, 0, 0);
@@ -1527,6 +1771,65 @@ public class MainScreen extends BorderPane {
         statusBar.setAlignment(Pos.CENTER_LEFT);
         statusBar.setSpacing(6);
         HBox.setHgrow(spacer, Priority.ALWAYS);
+        Map<Labeled, Font> baseFonts = new IdentityHashMap<>();
+        statusBar.widthProperty().addListener((observable, oldWidth, newWidth) ->
+                Platform.runLater(() -> fitStatusBarText(statusBar, baseFonts)));
+        statusBar.sceneProperty().addListener((observable, oldScene, newScene) -> {
+            if (newScene != null) {
+                Platform.runLater(() -> fitStatusBarText(statusBar, baseFonts));
+            }
+        });
+        for (javafx.scene.Node child : statusBar.getChildren()) {
+            if (child instanceof Labeled labeled) {
+                labeled.textProperty().addListener((observable, oldText, newText) ->
+                        Platform.runLater(() -> fitStatusBarText(statusBar, baseFonts)));
+            }
+        }
         return statusBar;
+    }
+
+    private void fitStatusBarText(HBox statusBar, Map<Labeled, Font> baseFonts) {
+        if (statusBar.getScene() == null || statusBar.getWidth() <= 0) {
+            return;
+        }
+
+        statusBar.applyCss();
+        for (javafx.scene.Node child : statusBar.getChildren()) {
+            if (child instanceof Labeled labeled) {
+                baseFonts.putIfAbsent(labeled, labeled.getFont());
+            }
+        }
+        if (baseFonts.isEmpty()) {
+            return;
+        }
+
+        double availableWidth = statusBar.getWidth();
+        double fittingScale = 0.1;
+        double oversizedScale = 1.0;
+        applyStatusBarFontScale(baseFonts, oversizedScale);
+        statusBar.applyCss();
+        if (statusBar.prefWidth(-1) <= availableWidth) {
+            return;
+        }
+
+        for (int attempt = 0; attempt < 12; attempt++) {
+            double scale = (fittingScale + oversizedScale) / 2;
+            applyStatusBarFontScale(baseFonts, scale);
+            statusBar.applyCss();
+            if (statusBar.prefWidth(-1) <= availableWidth) {
+                fittingScale = scale;
+            } else {
+                oversizedScale = scale;
+            }
+        }
+        applyStatusBarFontScale(baseFonts, fittingScale);
+    }
+
+    private void applyStatusBarFontScale(Map<Labeled, Font> baseFonts, double scale) {
+        for (Map.Entry<Labeled, Font> entry : baseFonts.entrySet()) {
+            Font baseFont = entry.getValue();
+            entry.getKey().setFont(Font.font(
+                    baseFont.getFamily(), baseFont.getSize() * scale));
+        }
     }
 }
