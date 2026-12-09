@@ -13,6 +13,7 @@ import javafx.scene.layout.VBox;
 
 import java.util.function.IntConsumer;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 
 public class MenuOverlay extends StackPane {
     private Runnable mainMenuAction;
@@ -20,6 +21,8 @@ public class MenuOverlay extends StackPane {
     private boolean pauseVisible;
     
     private IntConsumer saveAction;
+    private IntConsumer loadAction;
+    private IntPredicate saveExistsAction = slot -> false;
     private Consumer<Boolean> nerdOptionsAction;
     private Consumer<Boolean> timeFormatAction;
     private boolean nerdOptionsEnabled;
@@ -34,6 +37,14 @@ public class MenuOverlay extends StackPane {
     
     public void setSaveAction(IntConsumer action) {
         saveAction = action;
+    }
+
+    public void setLoadAction(IntConsumer action) {
+        loadAction = action;
+    }
+
+    public void setSaveExistsAction(IntPredicate action) {
+        saveExistsAction = action;
     }
 
     public void setMainMenuAction(Runnable action) {
@@ -122,6 +133,7 @@ public class MenuOverlay extends StackPane {
 
         for (int slot = 1; slot <= 5; slot++) {
             final int slotNumber = slot;
+            boolean hasSave = saveExistsAction.test(slotNumber);
             
             HBox row = new HBox();
             row.getStyleClass().add("save-slot-row");
@@ -130,11 +142,23 @@ public class MenuOverlay extends StackPane {
             slotLabel.getStyleClass().add("save-slot-label");
             HBox.setHgrow(slotLabel, Priority.ALWAYS);
 
+            if (hasSave) {
+                Button loadButton = new Button("Load");
+                loadButton.getStyleClass().add("save-slot-button");
+                loadButton.setOnAction(event -> {
+                    if (loadAction != null) {
+                        loadAction.accept(slotNumber);
+                    }
+                });
+                row.getChildren().add(loadButton);
+            }
+
             Button saveButton = new Button("Save");
             saveButton.getStyleClass().add("save-slot-button");
             saveButton.setOnAction(event -> {
                 if (saveAction != null) {
                     saveAction.accept(slotNumber);
+                    showSaves();
                 }
             });
             row.getChildren().addAll(slotLabel, saveButton);

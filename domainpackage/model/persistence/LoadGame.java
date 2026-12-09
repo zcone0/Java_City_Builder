@@ -13,6 +13,11 @@ import domainpackage.controller.Point;
  */
 public class LoadGame
 {
+    public boolean hasSave(int slot) {
+        return SaveFiles.getFileForLoading(slot, ".txt").isFile()
+                && SaveFiles.getFileForLoading(slot, ".ser").isFile();
+    }
+
     public Optional<SaveData> load(int slot) {
         File file = SaveFiles.getFileForLoading(slot, ".txt");
         if (!file.exists()) return Optional.empty();
