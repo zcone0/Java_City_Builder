@@ -296,11 +296,11 @@ public class MainScreen extends BorderPane {
                                 + "Choose an option, then click or drag on the map.",
                         () -> buildTabButton, this::selectBuildTabForTutorial),
                 new TutorialOverlay.Step("Power plants",
-                        "A power plant supplies buildings within 25 tiles. Its highlighted circle previews the coverage area.",
+                        "A power plant supplies buildings within 25 tiles. Its highlighted circle previews the coverage area. It costs $6 per in-game day plus $1 for each active building it supplies.",
                         () -> buildOptionButtons.get("Power Plant"), this::selectBuildTabForTutorial),
                 new TutorialOverlay.Step("Water towers: essential too",
                         "Water towers cover 16 tiles. Every developed home, business, and non-utility service needs BOTH power and water. "
-                                + "Without either one, it is inactive and produces no income, jobs, or service effects.",
+                                + "Without either one, it is inactive and produces no income, jobs, or service effects. Water towers cost $5 per day plus $1 for each active building they supply.",
                         () -> buildOptionButtons.get("Water Tower"), this::selectBuildTabForTutorial),
                 new TutorialOverlay.Step("Zones need roads and time",
                         "Choose Residential, Industrial, or Commercial here, then place zones beside a road. "
@@ -314,7 +314,7 @@ public class MainScreen extends BorderPane {
                         "Active industrial and commercial businesses each provide 10 jobs. Residential growth is limited so unemployment stays at or below 10; build businesses as your population grows.",
                         () -> jobsLabel, null),
                 new TutorialOverlay.Step("Income and upkeep",
-                        "Powered and watered homes and businesses earn income each in-game day. Active services may cost daily upkeep; the money display shows your current budget.",
+                        "Powered and watered homes and businesses earn income each in-game day. Active services charge a daily base upkeep plus $1 per active building in their service range; watch your budget as the city grows.",
                         () -> moneyLabel, null),
                 new TutorialOverlay.Step("Control the simulation",
                         "Use pause and speed controls to manage time. Daily income, upkeep, and zone growth are settled as the simulation advances. You can reopen this tutorial any time.",

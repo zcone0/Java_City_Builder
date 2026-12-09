@@ -150,8 +150,9 @@ for residential development.
 
 COSTS AND MONEY
 ---------------
-The listed prices are base costs per tile. The game multiplies these by the
-terrain factor and rounds to the nearest dollar:
+The listed prices are base costs per tile. Prices are 50% higher than the
+original city-planning costs. The game multiplies them by the terrain factor
+and rounds to the nearest dollar:
 
   Beach: 1.5 times base cost
   Plains: 1 times base cost
@@ -160,34 +161,39 @@ terrain factor and rounds to the nearest dollar:
 
 Build item or zone                         Base cost per tile
   Road                                      $10
-  Store                                     $300
-  Park                                      $100
-  Power Plant                               $1,000
-  Water Tower                               $500
-  School                                    $500
-  Hospital                                  $750
-  Police Station                            $400
-  Fire Station                              $400
-  Transit Stop                              $150
-  Library                                   $350
-  Stadium                                   $1,000
-  Low Density Residential                   $100
-  Medium Density Townhomes                  $150
-  High Density Apartments                   $250
-  Industrial (either selector option)       $400
-  Commercial (either selector option)       $300
+  Store                                     $450
+  Park                                      $150
+  Power Plant                               $1,500
+  Water Tower                               $750
+  School                                    $750
+  Hospital                                  $1,125
+  Police Station                            $600
+  Fire Station                              $600
+  Transit Stop                              $225
+  Library                                   $525
+  Stadium                                   $1,500
+  Low Density Residential                   $150
+  Medium Density Townhomes                  $225
+  High Density Apartments                   $375
+  Industrial (either selector option)       $600
+  Commercial (either selector option)       $450
 
 Demolishing a placed building refunds 80% of its terrain-adjusted construction
 cost. Select Demolish, then click the tile. The refund is shown when hovering
 over a tile and after demolition. The game will not let you build if you do not
 have enough money for that tile.
 
-Powered and watered homes earn $10, $20, or $30 per in-game day for low-,
+Powered and watered homes earn $15, $35, or $60 per in-game day for low-,
 medium-, and high-density housing respectively. Each active industrial or
-commercial business earns $20 per in-game day and provides 10 jobs. Active services
-have daily upkeep: parks, transit stops, and libraries cost $1; schools,
-hospitals, police stations, and fire stations cost $2; stadiums cost $4.
-Utilities have no daily upkeep. Income and upkeep are applied as the game clock
+commercial business earns $20 per in-game day and provides 10 jobs. Active
+services and utilities have daily upkeep that scales with demand: power plants
+cost $6 plus $1 per active building supplied; water towers cost $5 plus $1 per
+active building supplied. Parks, transit stops, and libraries cost $2 plus $1
+per active building within 10 tiles; schools cost $4 plus $1 per active building
+within 20 tiles; hospitals, police stations, and fire stations cost $4 plus $1
+per active building within 10 tiles; stadiums cost $8 plus $1 per active building
+within 20 tiles. Only productive buildings add to these charges, and inactive
+services do not pay upkeep. Income and upkeep are applied as the game clock
 advances through each in-game day. The status bar shows the current balance.
 
 TIME, PAUSING, AND MENUS
