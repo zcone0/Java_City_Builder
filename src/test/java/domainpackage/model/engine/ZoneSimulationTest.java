@@ -110,9 +110,9 @@ public class ZoneSimulationTest {
         assertEquals(structureColors.HIGH_RESIDENTIAL_HOME,
                 simulation.getResidentialUpgradeTarget(structureColors.TOWNHOUSE));
         assertNull(simulation.getResidentialUpgradeTarget(structureColors.APARTMENT));
-        assertEquals(50, simulation.getResidentialUpgradeCost(
+        assertEquals(75, simulation.getResidentialUpgradeCost(
                 structureColors.LOW_RESIDENTIAL_HOME, Biome.PLAINS));
-        assertEquals(200, simulation.getResidentialUpgradeCost(
+        assertEquals(300, simulation.getResidentialUpgradeCost(
                 structureColors.MEDIUM_RESIDENTIAL_HOME, Biome.FOREST));
         assertFalse(simulation.meetsResidentialUpgradeRequirements(grid, home));
 
@@ -144,24 +144,25 @@ public class ZoneSimulationTest {
     }
 
     @Test
-    public void activeServicesHaveBalancedDailyUpkeepAndInactiveServicesDoNot() {
+    public void utilitiesAndServicesPayUpkeepBasedOnProductiveBuildingsServed() {
         Map<Point, structureColors> grid = new HashMap<>();
-        grid.put(new Point(0, 0), structureColors.POWERPLANT);
-        grid.put(new Point(0, 1), structureColors.WATERTOWER);
-        grid.put(new Point(1, 0), structureColors.PARK);
-        grid.put(new Point(2, 0), structureColors.SCHOOL);
-        grid.put(new Point(3, 0), structureColors.POPOSTATION);
-        grid.put(new Point(4, 0), structureColors.HOSPITAL);
-        grid.put(new Point(5, 0), structureColors.FIRESTATION);
-        grid.put(new Point(6, 0), structureColors.BUSSTOP);
-        grid.put(new Point(7, 0), structureColors.LIBRARY);
-        grid.put(new Point(8, 0), structureColors.STADIUM);
-        Point unpoweredPark = new Point(30, 0);
-        grid.put(unpoweredPark, structureColors.PARK);
+        Point powerPlant = new Point(0, 0);
+        Point waterTower = new Point(0, 1);
+        Point school = new Point(2, 0);
+        Point unservedHome = new Point(30, 0);
+        grid.put(powerPlant, structureColors.POWERPLANT);
+        grid.put(waterTower, structureColors.WATERTOWER);
+        grid.put(new Point(1, 0), structureColors.LOW_RESIDENTIAL_HOME);
+        grid.put(school, structureColors.SCHOOL);
+        grid.put(new Point(3, 0), structureColors.INDUSTRIAL_BUSINESS);
+        grid.put(unservedHome, structureColors.LOW_RESIDENTIAL_HOME);
         ZoneSimulation simulation = new ZoneSimulation();
 
-        assertEquals(15, simulation.calculateDailyUpkeep(grid));
-        assertEquals(0, simulation.calculateDailyUpkeepAt(grid, unpoweredPark));
+        assertEquals(9, simulation.calculateDailyUpkeepAt(grid, powerPlant));
+        assertEquals(8, simulation.calculateDailyUpkeepAt(grid, waterTower));
+        assertEquals(6, simulation.calculateDailyUpkeepAt(grid, school));
+        assertEquals(0, simulation.calculateDailyUpkeepAt(grid, unservedHome));
+        assertEquals(23, simulation.calculateDailyUpkeep(grid));
     }
 
     @Test
@@ -173,8 +174,8 @@ public class ZoneSimulationTest {
         grid.put(new Point(2, 0), structureColors.LOW_RESIDENTIAL_HOME);
 
         ZoneSimulation simulation = new ZoneSimulation();
-        assertEquals(2, simulation.calculateDailyUpkeep(grid));
-        assertEquals(18, simulation.calculateDailyNetIncome(grid));
+        assertEquals(20, simulation.calculateDailyUpkeep(grid));
+        assertEquals(0, simulation.calculateDailyNetIncome(grid));
     }
 
     @Test

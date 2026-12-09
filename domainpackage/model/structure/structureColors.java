@@ -9,33 +9,33 @@ import domainpackage.model.engine.Biome;
  */
 public enum structureColors
 {
-    HOUSE(0xF41717, 100, "Low-density housing for a small number of residents."),
-    TOWNHOUSE(0xF49C11, 150, "Townhomes that add residents while using limited land."),
-    APARTMENT(0xFCFF28, 250, "Apartments that accommodate many residents."),
-    PARK(0x2A6900, 100, "A green public space that improves neighborhood quality."),
-    STORE(0x690056, 300, "A local shop that provides goods and commercial activity."),
-    ROAD(0x8A8A8A, 10, "Connects tiles and provides access for nearby buildings."),
-    POWERPLANT(0x16FF00, 1000, "Generates electricity to support the city's development."),
-    WATERTOWER(0x00F7EE, 500, "Supplies water to homes and city services."),
-    SCHOOL(0xBF006B, 500, "Educates residents and supports a growing community."),
-    HOSPITAL(0xFFFFFF, 750, "Provides healthcare and emergency treatment."),
-    POPOSTATION(0x2800AA, 400, "Provides policing and helps protect the city."),
-    FIRESTATION(0xFF0000, 400, "Responds to fires and other local emergencies."),
-    BUSSTOP(0xA04600, 150, "Gives residents a place to board public transit."),
-    LIBRARY(0xC08E00, 350, "Offers residents access to books and learning."),
-    STADIUM(0x0B5351, 1000, "A large venue for sports and community events."),
-    INDUSTRIAL(0x76543A, 400, "An industrial zone for manufacturing and jobs."),
-    COMMERCIAL(0xD17A22, 300, "A commercial zone for shops, businesses, and jobs."),
-    LOW_RESIDENTIAL_ZONE(0xF41717, 100, "A low-density residential area that gradually develops homes."),
-    LOW_RESIDENTIAL_HOME(0xF41717, 100, "A developed low-density home that houses 5 residents and earns $15 per in-game day."),
-    MEDIUM_RESIDENTIAL_ZONE(0xF49C11, 150, "A medium-density area that gradually develops townhomes."),
-    MEDIUM_RESIDENTIAL_HOME(0xF49C11, 150, "A townhome that houses 15 residents and earns $35 per in-game day."),
-    HIGH_RESIDENTIAL_ZONE(0xFCFF28, 250, "A high-density area that gradually develops apartments."),
-    HIGH_RESIDENTIAL_HOME(0xFCFF28, 250, "An apartment that houses 30 residents and earns $60 per in-game day."),
-    INDUSTRIAL_ZONE(0x76543A, 400, "An industrial area that develops factories and jobs over time."),
-    INDUSTRIAL_BUSINESS(0x76543A, 400, "An industrial factory that provides jobs and earns income when supplied."),
-    COMMERCIAL_ZONE(0xD17A22, 300, "A commercial area that develops shops and businesses over time."),
-    COMMERCIAL_BUSINESS(0xD17A22, 300, "A commercial business that provides jobs and earns income when supplied."),
+    HOUSE(0xF41717, 150, "Low-density housing for a small number of residents."),
+    TOWNHOUSE(0xF49C11, 225, "Townhomes that add residents while using limited land."),
+    APARTMENT(0xFCFF28, 375, "Apartments that accommodate many residents."),
+    PARK(0x2A6900, 150, "A green public space that improves neighborhood quality."),
+    STORE(0x690056, 450, "A local shop that provides goods and commercial activity."),
+    ROAD(0x8A8A8A, 15, "Connects tiles and provides access for nearby buildings."),
+    POWERPLANT(0x16FF00, 1500, "Generates electricity to support the city's development."),
+    WATERTOWER(0x00F7EE, 750, "Supplies water to homes and city services."),
+    SCHOOL(0xBF006B, 750, "Educates residents and supports a growing community."),
+    HOSPITAL(0xFFFFFF, 1125, "Provides healthcare and emergency treatment."),
+    POPOSTATION(0x2800AA, 600, "Provides policing and helps protect the city."),
+    FIRESTATION(0xFF0000, 600, "Responds to fires and other local emergencies."),
+    BUSSTOP(0xA04600, 225, "Gives residents a place to board public transit."),
+    LIBRARY(0xC08E00, 525, "Offers residents access to books and learning."),
+    STADIUM(0x0B5351, 1500, "A large venue for sports and community events."),
+    INDUSTRIAL(0x76543A, 600, "An industrial zone for manufacturing and jobs."),
+    COMMERCIAL(0xD17A22, 450, "A commercial zone for shops, businesses, and jobs."),
+    LOW_RESIDENTIAL_ZONE(0xF41717, 150, "A low-density residential area that gradually develops homes."),
+    LOW_RESIDENTIAL_HOME(0xF41717, 150, "A developed low-density home that houses 5 residents and earns $15 per in-game day."),
+    MEDIUM_RESIDENTIAL_ZONE(0xF49C11, 225, "A medium-density area that gradually develops townhomes."),
+    MEDIUM_RESIDENTIAL_HOME(0xF49C11, 225, "A townhome that houses 15 residents and earns $35 per in-game day."),
+    HIGH_RESIDENTIAL_ZONE(0xFCFF28, 375, "A high-density area that gradually develops apartments."),
+    HIGH_RESIDENTIAL_HOME(0xFCFF28, 375, "An apartment that houses 30 residents and earns $60 per in-game day."),
+    INDUSTRIAL_ZONE(0x76543A, 600, "An industrial area that develops factories and jobs over time."),
+    INDUSTRIAL_BUSINESS(0x76543A, 600, "An industrial factory that provides jobs and earns income when supplied."),
+    COMMERCIAL_ZONE(0xD17A22, 450, "A commercial area that develops shops and businesses over time."),
+    COMMERCIAL_BUSINESS(0xD17A22, 450, "A commercial business that provides jobs and earns income when supplied."),
     BLACK(0x000000, 0, "This structure type is unavailable.");
     
     private final int hexColor;
@@ -61,7 +61,7 @@ public enum structureColors
 
     public String getServiceEffect() {
         return switch (this) {
-            case POPOSTATION -> "Safety: up to 100% within a 10-tile radius, retaining 25% at the edge. Requires power and water; upkeep is $2 per in-game day while active.";
+            case POPOSTATION -> "Safety: up to 100% within a 10-tile radius, retaining 25% at the edge. Requires power and water; upkeep is $4 plus $1 per active building within 10 tiles each in-game day.";
             case INDUSTRIAL, INDUSTRIAL_BUSINESS -> "Industrial production: +10 jobs and $20 daily income per active business. "
                     + "Requires power and water; nearby schools add $5 daily income.";
             case INDUSTRIAL_ZONE -> "Develops into a factory with jobs and income. "
@@ -76,15 +76,15 @@ public enum structureColors
             case LOW_RESIDENTIAL_ZONE -> "Growth: no safety, health, or fire requirement; adds 5 residents when developed.";
             case MEDIUM_RESIDENTIAL_ZONE -> "Townhome growth needs 40% safety, 20% health, and 35% fire safety; adds 15 residents.";
             case HIGH_RESIDENTIAL_ZONE -> "Apartment growth needs 70% safety, 35% health, and 40% fire safety; adds 30 residents.";
-            case PARK -> "Happiness: each active park within 10 tiles speeds residential growth by 10%. Requires power and water; upkeep is $1 per in-game day while active.";
-            case POWERPLANT -> "Power: covers buildings within a 25-tile radius. Power plants operate without utility coverage.";
-            case WATERTOWER -> "Water: covers buildings within a 16-tile radius. Water towers operate without utility coverage.";
-            case SCHOOL -> "Production: each active school within 20 tiles adds $5 daily income to every active income-producing building. Requires power and water; upkeep is $2 per in-game day while active.";
-            case HOSPITAL -> "Health: up to 100% within a 10-tile radius, retaining 25% at the edge. Requires power and water; upkeep is $2 per in-game day while active.";
-            case FIRESTATION -> "Fire safety: up to 100% within a 10-tile radius, retaining 25% at the edge. Requires power and water; upkeep is $2 per in-game day while active.";
-            case BUSSTOP -> "Service: provides public transit access. Requires power and water; upkeep is $1 per in-game day while active.";
-            case LIBRARY -> "Service: provides learning and community resources. Requires power and water; upkeep is $1 per in-game day while active.";
-            case STADIUM -> "Happiness: adds up to 100% within a 20-tile radius, retaining 25% at the edge. Requires power and water; upkeep is $4 per in-game day while active.";
+            case PARK -> "Happiness: each active park within 10 tiles speeds residential growth by 10%. Requires power and water; upkeep is $2 plus $1 per active building within 10 tiles each in-game day.";
+            case POWERPLANT -> "Power: covers buildings within a 25-tile radius. Upkeep is $6 plus $1 per active building supplied each in-game day.";
+            case WATERTOWER -> "Water: covers buildings within a 16-tile radius. Upkeep is $5 plus $1 per active building supplied each in-game day.";
+            case SCHOOL -> "Production: each active school within 20 tiles adds $5 daily income to every active income-producing building. Requires power and water; upkeep is $4 plus $1 per active building within 20 tiles each in-game day.";
+            case HOSPITAL -> "Health: up to 100% within a 10-tile radius, retaining 25% at the edge. Requires power and water; upkeep is $4 plus $1 per active building within 10 tiles each in-game day.";
+            case FIRESTATION -> "Fire safety: up to 100% within a 10-tile radius, retaining 25% at the edge. Requires power and water; upkeep is $4 plus $1 per active building within 10 tiles each in-game day.";
+            case BUSSTOP -> "Service: provides public transit access. Requires power and water; upkeep is $2 plus $1 per active building within 10 tiles each in-game day.";
+            case LIBRARY -> "Service: provides learning and community resources. Requires power and water; upkeep is $2 plus $1 per active building within 10 tiles each in-game day.";
+            case STADIUM -> "Happiness: adds up to 100% within a 20-tile radius, retaining 25% at the edge. Requires power and water; upkeep is $8 plus $1 per active building within 20 tiles each in-game day.";
             case ROAD -> "Connects nearby buildings to the road network; roads do not require utilities.";
             default -> "Service effect: connects nearby buildings to the road network.";
         };
@@ -150,9 +150,11 @@ public enum structureColors
 
     public int getDailyUpkeep() {
         return switch (this) {
-            case PARK, BUSSTOP, LIBRARY -> 1;
-            case SCHOOL, HOSPITAL, POPOSTATION, FIRESTATION -> 2;
-            case STADIUM -> 4;
+            case POWERPLANT -> 6;
+            case WATERTOWER -> 5;
+            case PARK, BUSSTOP, LIBRARY -> 2;
+            case SCHOOL, HOSPITAL, POPOSTATION, FIRESTATION -> 4;
+            case STADIUM -> 8;
             default -> 0;
         };
     }
