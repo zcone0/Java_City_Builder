@@ -128,41 +128,53 @@ public class MenuOverlay extends StackPane {
         pauseVisible = false;
         VBox panel = createPanel("Save");
         panel.getStyleClass().add("saves-panel");
-        VBox slots = new VBox(8);
+        panel.setMinWidth(760);
+        panel.setPrefWidth(860);
+        panel.setMaxWidth(860);
+        panel.setPrefHeight(230);
+        panel.setMaxHeight(230);
+        HBox slots = new HBox(10);
         slots.getStyleClass().add("save-slots");
+        slots.setPrefWidth(800);
+        slots.setMaxWidth(800);
 
         for (int slot = 1; slot <= 5; slot++) {
             final int slotNumber = slot;
             boolean hasSave = saveExistsAction.test(slotNumber);
-            
-            HBox row = new HBox();
-            row.getStyleClass().add("save-slot-row");
+
+            VBox slotCard = new VBox(8);
+            slotCard.getStyleClass().add("save-slot-card");
+            slotCard.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(slotCard, Priority.ALWAYS);
 
             Label slotLabel = new Label("Save Slot " + slot);
             slotLabel.getStyleClass().add("save-slot-label");
-            HBox.setHgrow(slotLabel, Priority.ALWAYS);
+            slotLabel.setWrapText(true);
+            slotCard.getChildren().add(slotLabel);
 
             if (hasSave) {
                 Button loadButton = new Button("Load");
                 loadButton.getStyleClass().add("save-slot-button");
+                loadButton.setMaxWidth(Double.MAX_VALUE);
                 loadButton.setOnAction(event -> {
                     if (loadAction != null) {
                         loadAction.accept(slotNumber);
                     }
                 });
-                row.getChildren().add(loadButton);
+                slotCard.getChildren().add(loadButton);
             }
 
             Button saveButton = new Button("Save");
             saveButton.getStyleClass().add("save-slot-button");
+            saveButton.setMaxWidth(Double.MAX_VALUE);
             saveButton.setOnAction(event -> {
                 if (saveAction != null) {
                     saveAction.accept(slotNumber);
                     showSaves();
                 }
             });
-            row.getChildren().addAll(slotLabel, saveButton);
-            slots.getChildren().add(row);
+            slotCard.getChildren().add(saveButton);
+            slots.getChildren().add(slotCard);
         }
 
         panel.getChildren().add(slots);

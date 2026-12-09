@@ -395,9 +395,7 @@ public class MainScreen extends BorderPane {
         populationLabel.setText("| Pop "
                 + zoneSimulation.calculatePopulation(gridController.getGrid()));
         jobsLabel.setText("| Open jobs "
-                + zoneSimulation.calculateAvailableJobs(gridController.getGrid())
-                + " | Unemployed "
-                + zoneSimulation.calculateUnemployment(gridController.getGrid()));
+                + zoneSimulation.calculateAvailableJobs(gridController.getGrid()));
     }
     
     private ScrollPane createPanableGrid(){
@@ -1738,6 +1736,7 @@ public class MainScreen extends BorderPane {
     private HBox createStatusBar() {
         updateCityStatusLabels();
         timeLabel.setText("| " + gameClock.getDisplayTime());
+        moneyLabel.setMinWidth(Region.USE_PREF_SIZE);
         slowerSpeedButton = new Button("◀ 0.5×");
         slowerSpeedButton.getStyleClass().add("clock-button");
         slowerSpeedButton.setAccessibleText("Set simulation speed to half speed");
