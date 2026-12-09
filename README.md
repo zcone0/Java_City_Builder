@@ -57,8 +57,11 @@ Pushing a version tag such as `v1.0.0` publishes `EquiCity-Windows.zip` and
 `EquiCity-macOS.tar.gz` as downloadable GitHub Release assets. The Windows ZIP
 contains `EquiCity.exe`; the macOS archive preserves the app's executable
 permissions. Manually running the workflow uploads the same packages as
-Actions artifacts. macOS builds are unsigned; distribution outside your own
-machine may require Apple Developer signing and notarization.
+Actions artifacts. To rebuild and attach packages to an existing release,
+manually run the workflow from `main` and provide that version as the
+`release_tag` input. Both platform builds validate that their executable is
+present before upload. macOS builds are unsigned; distribution outside your
+own machine may require Apple Developer signing and notarization.
 
 ## Launch with BlueJ
 
