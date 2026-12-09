@@ -85,7 +85,8 @@ public class ZoneSimulation {
                 || !isProductive(grid, location)) {
             return 0;
         }
-        return structure.getDailyUpkeep();
+        return structure.getDailyUpkeep()
+                + countProductiveBuildingsInRange(grid, location, getUpkeepRange(structure));
     }
 
     public int calculateDailyNetIncome(Map<Point, structureColors> grid) {
@@ -329,6 +330,39 @@ public class ZoneSimulation {
         int deltaX = first.getX() - second.getX();
         int deltaY = first.getY() - second.getY();
         return deltaX * deltaX + deltaY * deltaY <= range * range;
+    }
+
+    private int getUpkeepRange(structureColors structure) {
+        return switch (structure) {
+            case POWERPLANT -> POWER_PLANT_RANGE;
+            case WATERTOWER -> WATER_TOWER_RANGE;
+            case SCHOOL -> SCHOOL_RANGE;
+            case STADIUM -> STADIUM_RANGE;
+            case PARK, HOSPITAL, POPOSTATION, FIRESTATION, BUSSTOP, LIBRARY ->
+                    COMMUNITY_SERVICE_RANGE;
+            default -> 0;
+        };
+    }
+
+    private int countProductiveBuildingsInRange(Map<Point, structureColors> grid,
+                                                Point providerLocation, int range) {
+        int buildings = 0;
+        for (int x = providerLocation.getX() - range;
+             x <= providerLocation.getX() + range; x++) {
+            for (int y = providerLocation.getY() - range;
+                 y <= providerLocation.getY() + range; y++) {
+                Point location = new Point(x, y);
+                structureColors building = grid.get(location);
+                if ((x != providerLocation.getX() || y != providerLocation.getY())
+                        && building != null && building != structureColors.POWERPLANT
+                        && building != structureColors.WATERTOWER
+                        && isWithinRange(providerLocation, location, range)
+                        && isProductive(grid, location)) {
+                    buildings++;
+                }
+            }
+        }
+        return buildings;
     }
 
     private int countProductiveParks(Map<Point, structureColors> grid, Point location) {
