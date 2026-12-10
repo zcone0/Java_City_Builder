@@ -1705,6 +1705,8 @@ public class MainScreen extends BorderPane {
         Label heading = new Label("Information");
         heading.getStyleClass().add("information-heading");
 
+        statusLabel.getStyleClass().add("information-status");
+        statusLabel.setWrapText(true);
         selectedDescriptionLabel.getStyleClass().add("information-description");
         selectedDescriptionLabel.setWrapText(true);
         selectedEffectLabel.getStyleClass().add("information-effect");
@@ -1715,7 +1717,7 @@ public class MainScreen extends BorderPane {
         selectedCostLabel.setWrapText(true);
 
         VBox information = new VBox(8,
-                heading, selectedDescriptionLabel, selectedEffectLabel,
+                heading, statusLabel, selectedDescriptionLabel, selectedEffectLabel,
                 selectedCoverageLabel, selectedOption, selectedCostLabel);
         information.getStyleClass().add("information-panel");
         information.setPadding(new Insets(14, 20, 14, 20));
@@ -1763,7 +1765,7 @@ public class MainScreen extends BorderPane {
         nerdInfoLabel.setManaged(false);
         nerdInfoLabel.getStyleClass().add("nerd-info");
         Region spacer = new Region();
-        HBox statusBar = new HBox(statusLabel, populationLabel, jobsLabel,
+        HBox statusBar = new HBox(populationLabel, jobsLabel,
                 timeLabel, slowerSpeedButton, pauseButton, fasterSpeedButton,
                 nerdInfoLabel, spacer, moneyLabel);
         statusBar.getStyleClass().add("status-bar");

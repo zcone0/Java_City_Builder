@@ -28,7 +28,7 @@ public class MainMenuScreen extends StackPane {
     
     private IntConsumer loadAction;
     private IntPredicate saveExistsAction = slot -> false;
-    private final List<Button> saveSlotButtons = new ArrayList<>();
+    private final List<VBox> saveSlotCards = new ArrayList<>();
     
     private Node createTitleImage() {
         URL titleResource = MainMenuScreen.class.getResource("/assets/Menu_Title.png");
@@ -89,8 +89,15 @@ public class MainMenuScreen extends StackPane {
         
         VBox panel = createPanel("Load Game");
         panel.getStyleClass().add("saves-panel");
-        VBox slots = new VBox(8);
+        panel.setMinWidth(760);
+        panel.setPrefWidth(860);
+        panel.setMaxWidth(860);
+        panel.setPrefHeight(380);
+        panel.setMaxHeight(400);
+        HBox slots = new HBox(10);
         slots.getStyleClass().add("save-slots");
+        slots.setPrefWidth(800);
+        slots.setMaxWidth(800);
         Button back = new Button("Back");
         back.getStyleClass().add("overlay-button");
         back.setMaxWidth(Double.MAX_VALUE);
@@ -103,26 +110,17 @@ public class MainMenuScreen extends StackPane {
         menuContent.setAlignment(Pos.CENTER);
 
         for (int slot = 1; slot <= 5; slot++) {
-            final int slotNumber = slot;
-            
-            HBox row = new HBox();
-            row.getStyleClass().add("save-slot-row");
+            VBox slotCard = new VBox(8);
+            slotCard.getStyleClass().add("save-slot-card");
+            slotCard.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(slotCard, Priority.ALWAYS);
 
             Label slotLabel = new Label("Save Slot " + slot);
             slotLabel.getStyleClass().add("save-slot-label");
-            HBox.setHgrow(slotLabel, Priority.ALWAYS);
-
-            Button slotButton = new Button("Empty");
-            slotButton.getStyleClass().add("save-slot-button");
-            slotButton.setDisable(true);
-            slotButton.setOnAction(event -> {
-                if (loadAction != null) {
-                    loadAction.accept(slotNumber);
-                }
-            });
-            saveSlotButtons.add(slotButton);
-            row.getChildren().addAll(slotLabel, slotButton);
-            slots.getChildren().add(row);
+            slotLabel.setWrapText(true);
+            slotCard.getChildren().add(slotLabel);
+            saveSlotCards.add(slotCard);
+            slots.getChildren().add(slotCard);
         }
 
         back.setOnAction(event -> {
@@ -130,7 +128,7 @@ public class MainMenuScreen extends StackPane {
             setAlignment(Pos.CENTER);
             getChildren().addAll(createBackground(), createDarkeningLayer(), menuContent);
         });
-        panel.getChildren().addAll(back, slots);
+        panel.getChildren().addAll(slots, back);
 
         loadButton.setOnAction(event -> {
             refreshSaveSlots();
@@ -160,11 +158,21 @@ public class MainMenuScreen extends StackPane {
     }
 
     private void refreshSaveSlots() {
-        for (int index = 0; index < saveSlotButtons.size(); index++) {
-            boolean hasSave = saveExistsAction.test(index + 1);
-            Button slotButton = saveSlotButtons.get(index);
-            slotButton.setText(hasSave ? "Load" : "Empty");
-            slotButton.setDisable(!hasSave);
+        for (int index = 0; index < saveSlotCards.size(); index++) {
+            VBox slotCard = saveSlotCards.get(index);
+            slotCard.getChildren().removeIf(node -> node instanceof Button);
+            if (saveExistsAction.test(index + 1)) {
+                final int slotNumber = index + 1;
+                Button loadSlotButton = new Button("Load");
+                loadSlotButton.getStyleClass().add("save-slot-button");
+                loadSlotButton.setMaxWidth(Double.MAX_VALUE);
+                loadSlotButton.setOnAction(event -> {
+                    if (loadAction != null) {
+                        loadAction.accept(slotNumber);
+                    }
+                });
+                slotCard.getChildren().add(loadSlotButton);
+            }
         }
     }
 

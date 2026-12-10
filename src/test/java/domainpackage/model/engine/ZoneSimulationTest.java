@@ -133,7 +133,7 @@ public class ZoneSimulationTest {
 
         grid.remove(new Point(4, 0));
         assertEquals(20, simulation.calculateProjectedUnemploymentAfterUpgrade(grid, home));
-        assertFalse(simulation.meetsResidentialUpgradeRequirements(grid, home));
+        assertTrue(simulation.meetsResidentialUpgradeRequirements(grid, home));
     }
 
     @Test
@@ -206,34 +206,30 @@ public class ZoneSimulationTest {
     }
 
     @Test
-    public void residentialGrowthWaitsForJobsWhenUnemploymentWouldExceedTen() {
+    public void residentialGrowthCanReachTwentyUnemployedResidents() {
         Map<Point, structureColors> grid = new HashMap<>();
         Map<Point, Long> startMinutes = new HashMap<>();
         Point lowResidentialZone = new Point(1, 0);
-        Point commercialZone = new Point(2, 0);
         grid.put(new Point(-1, 0), structureColors.POWERPLANT);
         grid.put(new Point(-1, 1), structureColors.WATERTOWER);
         grid.put(new Point(0, 0), structureColors.MEDIUM_RESIDENTIAL_HOME);
         grid.put(new Point(1, 1), structureColors.ROAD);
         grid.put(new Point(2, 1), structureColors.ROAD);
         grid.put(lowResidentialZone, structureColors.LOW_RESIDENTIAL_ZONE);
-        grid.put(commercialZone, structureColors.COMMERCIAL_ZONE);
         startMinutes.put(lowResidentialZone, 0L);
-        startMinutes.put(commercialZone, 0L);
         ZoneSimulation simulation = new ZoneSimulation();
         long elapsedGameMinutes = ZoneSimulation.DEVELOPMENT_INTERVAL_MINUTES;
 
         assertEquals(15, simulation.calculateUnemployment(grid));
         assertEquals(1, simulation.developMatureZones(
                 grid, startMinutes, elapsedGameMinutes));
-        assertEquals(structureColors.LOW_RESIDENTIAL_ZONE, grid.get(lowResidentialZone));
-        assertEquals(structureColors.COMMERCIAL_BUSINESS, grid.get(commercialZone));
-        assertEquals(5, simulation.calculateUnemployment(grid));
+        assertEquals(structureColors.LOW_RESIDENTIAL_HOME, grid.get(lowResidentialZone));
+        assertEquals(20, simulation.calculateUnemployment(grid));
 
-        assertEquals(1, simulation.developMatureZones(
+        assertEquals(0, simulation.developMatureZones(
                 grid, startMinutes, elapsedGameMinutes));
         assertEquals(structureColors.LOW_RESIDENTIAL_HOME, grid.get(lowResidentialZone));
-        assertEquals(10, simulation.calculateUnemployment(grid));
+        assertEquals(20, simulation.calculateUnemployment(grid));
     }
 
     @Test

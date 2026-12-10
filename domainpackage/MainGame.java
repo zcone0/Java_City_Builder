@@ -63,11 +63,7 @@ public class MainGame extends Application {
         gameContainer.setVisible(false);
 
         mainMenuScreen.setStartAction(() -> {
-            mainMenuScreen.setVisible(false);
-            gameContainer.setVisible(true);
-            mainScreen.startClock();
-            mainScreen.startTutorial();
-            mainScreen.requestFocus();
+            startNewGame();
         });
 
         mainMenuScreen.setLoadAction(slot -> {
@@ -145,6 +141,23 @@ public class MainGame extends Application {
         mainMenuScreen.setVisible(false);
         gameContainer.setVisible(true);
         mainScreen.startClock();
+        mainScreen.requestFocus();
+    }
+
+    private void startNewGame() {
+        if (mainScreen != null) {
+            mainScreen.stopClock();
+        }
+        mainScreen = new MainScreen();
+        mainScreen.setNerdOptionsEnabled(nerdOptionsEnabled);
+        mainScreen.set24HourTimeEnabled(use24HourTime);
+        gameContainer.getChildren().set(0, mainScreen);
+        menuOverlay.hide();
+        mainScreen.setEffect(null);
+        mainMenuScreen.setVisible(false);
+        gameContainer.setVisible(true);
+        mainScreen.startClock();
+        mainScreen.startTutorial();
         mainScreen.requestFocus();
     }
 
