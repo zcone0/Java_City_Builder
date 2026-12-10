@@ -9,12 +9,15 @@ import domainpackage.model.persistence.SaveData;
 import domainpackage.model.engine.MapGenerator;
 import domainpackage.controller.GridController;
 import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.animation.PauseTransition;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.net.URL;
 
@@ -100,6 +103,15 @@ public class MainGame extends Application {
         primaryStage.setScene(scene);
         primaryStage.setMaximized(true);
         primaryStage.show();
+
+        if (getParameters().getRaw().contains("--smoke-test")) {
+            if (!primaryStage.isShowing()) {
+                throw new IllegalStateException("The EquiCity window did not open.");
+            }
+            PauseTransition smokeTestDelay = new PauseTransition(Duration.seconds(2));
+            smokeTestDelay.setOnFinished(event -> Platform.exit());
+            smokeTestDelay.play();
+        }
 
         scene.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
