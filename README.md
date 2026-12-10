@@ -55,13 +55,16 @@ output is `target/package-dist/EquiCity.app`. The `package-desktop` GitHub
 Actions workflow builds both app images on their native operating systems.
 Pushing a version tag such as `v1.0.0` publishes `EquiCity-Windows.zip` and
 `EquiCity-macOS.tar.gz` as downloadable GitHub Release assets. The Windows ZIP
-contains `EquiCity.exe`; the macOS archive preserves the app's executable
-permissions. Manually running the workflow uploads the same packages as
-Actions artifacts. To rebuild and attach packages to an existing release,
-manually run the workflow from `main` and provide that version as the
-`release_tag` input. Both platform builds validate that their executable is
-present before upload. macOS builds are unsigned; distribution outside your
-own machine may require Apple Developer signing and notarization.
+contains `EquiCity.exe` and its `app` and `runtime` folders. Extract the entire
+ZIP before launching `EquiCity.exe`; do not move the executable by itself or
+run it from inside the ZIP preview. The macOS archive preserves the app's
+executable permissions; extract it and open `EquiCity.app`. Both platform
+builds use the JavaFX modules bundled with the app, and smoke-test the packaged
+launcher before upload. Manually running the workflow uploads the same
+packages as Actions artifacts. To rebuild and attach packages to an existing
+release, manually run the workflow from `main` and provide that version as the
+`release_tag` input. macOS builds are unsigned; distribution outside your own
+machine may require Apple Developer signing and notarization.
 
 ## Launch with BlueJ
 
