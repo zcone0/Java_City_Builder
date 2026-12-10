@@ -92,8 +92,8 @@ public class MainMenuScreen extends StackPane {
         panel.setMinWidth(760);
         panel.setPrefWidth(860);
         panel.setMaxWidth(860);
-        panel.setPrefHeight(380);
-        panel.setMaxHeight(400);
+        panel.setPrefHeight(230);
+        panel.setMaxHeight(230);
         HBox slots = new HBox(10);
         slots.getStyleClass().add("save-slots");
         slots.setPrefWidth(800);

@@ -49,7 +49,23 @@ jobs:
         run: mkdir -p target/package-dist
         if: runner.os == 'macOS'
       - name: Create native application image
-        run: jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --dest target/package-dist
+        run: jpackage --type app-image --name EquiCity --input target/package-input --main-jar EquiCity.jar --main-class domainpackage.MainGame --java-options '--module-path=$APPDIR' --java-options '--add-modules=javafx.controls' --java-options '--enable-native-access=javafx.graphics' --dest target/package-dist
+      - name: Smoke test packaged Windows application
+        if: runner.os == 'Windows'
+        run: |
+          $app = 'target/package-dist/EquiCity/EquiCity.exe'
+          $process = Start-Process -FilePath $app -ArgumentList '--smoke-test' -PassThru
+          if (!$process.WaitForExit(30000)) {
+            Stop-Process -Id $process.Id -Force
+            throw 'Windows application did not finish its startup smoke test within 30 seconds.'
+          }
+          if ($process.ExitCode -ne 0) {
+            throw "Windows application startup smoke test failed with exit code $($process.ExitCode)."
+          }
+      - name: Smoke test packaged macOS application
+        if: runner.os == 'macOS'
+        run: |
+          python3 -c 'import subprocess; subprocess.run(["target/package-dist/EquiCity.app/Contents/MacOS/EquiCity", "--smoke-test"], check=True, timeout=30)'
       - name: Archive and validate Windows application image
         run: |
           $executable = 'target/package-dist/EquiCity/EquiCity.exe'
