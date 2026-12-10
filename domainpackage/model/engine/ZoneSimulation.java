@@ -16,7 +16,7 @@ public class ZoneSimulation {
     public static final int SCHOOL_RANGE = 20;
     public static final int STADIUM_RANGE = 20;
     public static final int JOBS_PER_BUSINESS = 10;
-    public static final int MAX_UNEMPLOYED_RESIDENTS = 10;
+    public static final int MAX_UNEMPLOYED_RESIDENTS = 20;
     private static final double PARK_GROWTH_BONUS = 0.10;
     private static final int SCHOOL_DAILY_INCOME_BONUS = 5;
 

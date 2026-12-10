@@ -139,6 +139,12 @@
     -fx-font-weight: bold;
 }
 
+.information-status {
+    -fx-font-weight: bold;
+    -fx-text-fill: #245c76;
+    -fx-wrap-text: true;
+}
+
 .information-description {
     -fx-wrap-text: true;
 }
@@ -344,8 +350,6 @@
 .save-slots {
     -fx-pref-width: 500px;
     -fx-max-width: 800px;
-    -fx-pref-height: 500px;
-    -fx-max-height: 600px;
 }
 
 .save-slot-row {
